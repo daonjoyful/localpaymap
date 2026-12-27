@@ -7,23 +7,29 @@ interface Props {
 }
 
 // Stylized geographic SVG regions for South Korea's 17 metropolitan cities & provinces
+// Render outer provinces first, then metropolitan cities on top so enclosed cities (서울·세종·대전·대구·광주) are never covered
+const RENDER_ORDER = [
+  'gyeonggi', 'gangwon', 'chungnam', 'chungbuk', 'gyeongbuk', 'jeonbuk', 'jeonnam', 'gyeongnam', 'jeju',
+  'incheon', 'seoul', 'sejong', 'daejeon', 'daegu', 'ulsan', 'gwangju', 'busan',
+];
+
 const MAP_SHAPES: Record<string, { path: string; cx: number; cy: number }> = {
-  incheon: { path: 'M62,72 L96,68 L104,96 L74,104 Z', cx: 82, cy: 87 },
-  seoul: { path: 'M102,74 L134,74 L136,100 L102,100 Z', cx: 118, cy: 88 },
-  gyeonggi: { path: 'M84,42 L156,38 L168,128 L92,134 L82,106 L106,104 L138,102 L138,70 L98,66 Z', cx: 145, cy: 118 },
-  gangwon: { path: 'M158,34 L244,24 L274,114 L172,126 Z', cx: 215, cy: 78 },
-  chungnam: { path: 'M72,138 L142,134 L148,196 L84,204 L62,172 Z', cx: 105, cy: 170 },
-  sejong: { path: 'M126,154 L150,152 L152,174 L128,176 Z', cx: 139, cy: 164 },
-  daejeon: { path: 'M132,176 L158,174 L160,198 L134,200 Z', cx: 146, cy: 188 },
-  chungbuk: { path: 'M146,130 L206,124 L208,188 L156,196 L152,152 Z', cx: 179, cy: 158 },
-  gyeongbuk: { path: 'M208,122 L286,118 L294,228 L206,226 L202,190 Z', cx: 250, cy: 172 },
-  daegu: { path: 'M218,200 L254,198 L256,226 L220,228 Z', cx: 237, cy: 214 },
-  ulsan: { path: 'M264,228 L298,228 L296,262 L264,260 Z', cx: 281, cy: 245 },
-  jeonbuk: { path: 'M82,206 L172,200 L180,256 L80,260 Z', cx: 128, cy: 232 },
-  gwangju: { path: 'M100,276 L132,276 L134,300 L102,300 Z', cx: 117, cy: 288 },
-  jeonnam: { path: 'M62,262 L176,258 L174,340 L76,348 L54,304 Z', cx: 120, cy: 322 },
-  gyeongnam: { path: 'M178,230 L264,230 L262,310 L176,318 Z', cx: 218, cy: 274 },
-  busan: { path: 'M258,262 L296,264 L288,300 L254,296 Z', cx: 275, cy: 281 },
+  incheon: { path: 'M58,72 L94,68 L100,98 L68,104 Z', cx: 79, cy: 87 },
+  seoul: { path: 'M100,74 L134,74 L136,102 L100,102 Z', cx: 118, cy: 88 },
+  gyeonggi: { path: 'M82,40 L158,36 L170,128 L90,134 L80,106 Z', cx: 148, cy: 116 },
+  gangwon: { path: 'M160,32 L246,24 L276,114 L172,126 Z', cx: 216, cy: 76 },
+  chungnam: { path: 'M68,136 L142,132 L148,198 L82,204 L60,172 Z', cx: 98, cy: 170 },
+  sejong: { path: 'M126,148 L156,146 L158,170 L128,172 Z', cx: 142, cy: 159 },
+  daejeon: { path: 'M130,174 L162,172 L164,198 L132,200 Z', cx: 147, cy: 186 },
+  chungbuk: { path: 'M146,130 L206,124 L208,190 L160,196 L154,148 Z', cx: 184, cy: 158 },
+  gyeongbuk: { path: 'M208,122 L286,118 L294,228 L206,226 L202,190 Z', cx: 256, cy: 164 },
+  daegu: { path: 'M216,196 L254,194 L256,224 L218,226 Z', cx: 236, cy: 210 },
+  ulsan: { path: 'M264,228 L300,228 L298,260 L264,258 Z', cx: 282, cy: 244 },
+  jeonbuk: { path: 'M80,206 L172,200 L180,256 L78,260 Z', cx: 128, cy: 232 },
+  gwangju: { path: 'M98,274 L136,274 L138,300 L100,300 Z', cx: 118, cy: 287 },
+  jeonnam: { path: 'M60,262 L176,258 L174,342 L74,348 L52,304 Z', cx: 122, cy: 325 },
+  gyeongnam: { path: 'M178,230 L264,230 L262,312 L176,318 Z', cx: 216, cy: 274 },
+  busan: { path: 'M258,262 L298,264 L290,300 L254,296 Z', cx: 276, cy: 281 },
   jeju: { path: 'M88,374 L164,370 L168,398 L84,402 Z', cx: 126, cy: 387 },
 };
 
@@ -69,9 +75,10 @@ export default function KoreaSidoMap({ regions }: Props) {
             role="img"
             aria-label="대한민국 17개 시·도 지역사랑상품권 지도"
           >
-            {stats.map((s) => {
-              const shape = MAP_SHAPES[s.code];
-              if (!shape) return null;
+            {RENDER_ORDER.map((code) => {
+              const s = stats.find((x) => x.code === code);
+              const shape = MAP_SHAPES[code];
+              if (!s || !shape) return null;
               const isActive = hovered === s.code;
               const highBonus = s.maxRate >= 10;
               return (
