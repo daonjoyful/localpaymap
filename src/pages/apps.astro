@@ -1,0 +1,129 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { getAllApps, getAllRegions } from '../lib/store';
+
+const env = Astro.locals.runtime?.env;
+const [apps, regions] = await Promise.all([getAllApps(env), getAllRegions(env, false)]);
+
+const regionsByApp = new Map<string, typeof regions>();
+for (const r of regions) {
+  const arr = regionsByApp.get(r.appId) || [];
+  arr.push(r);
+  regionsByApp.set(r.appId, arr);
+}
+---
+
+<BaseLayout
+  title="전국 지역사랑상품권 앱 설치 방법 및 다운로드 총정리"
+  description="지역상품권 chak, 경기지역화폐, 서울Pay+, 비플페이, 동백전, 인천e음, 탐나는전 등 전국 지역화폐 공식 앱의 Android·iOS 다운로드와 설치 방법을 안내합니다."
+>
+  <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-8">
+    <div>
+      <span class="inline-block px-2.5 py-1 rounded-full bg-indigo-100 text-indigo-800 text-xs font-bold mb-2">
+        공식 스토어 바로가기 · 단계별 설치 가이드
+      </span>
+      <h1 class="text-2xl sm:text-4xl font-black text-slate-900">
+        전국 지역사랑상품권 앱 설치 · 다운로드
+      </h1>
+      <p class="text-sm sm:text-base text-slate-600 mt-2">
+        전국 {regions.length}개 지자체가 사용하는 핵심 공식 앱 {apps.length}종의 Google Play / App Store 다운로드 링크와 초보자용 설치 순서를 정리했습니다.
+      </p>
+    </div>
+
+    <!-- Quick Jump Pills -->
+    <div class="flex flex-wrap gap-2">
+      {apps.map((app) => (
+        <a
+          href={`#${app.id}`}
+          class="px-3 py-1.5 rounded-full bg-white border border-slate-200 hover:border-sky-400 text-xs font-bold text-slate-700 hover:text-sky-700 transition"
+        >
+          {app.shortName} ({(regionsByApp.get(app.id) || []).length})
+        </a>
+      ))}
+    </div>
+
+    <div class="space-y-6">
+      {apps.map((app) => {
+        const supported = regionsByApp.get(app.id) || [];
+        return (
+          <article id={app.id} class="scroll-mt-24 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-5">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-100">
+              <div class="flex items-start gap-4">
+                <div
+                  class="w-12 h-12 rounded-2xl text-white font-black text-base flex items-center justify-center shrink-0 shadow-sm"
+                  style={`background-color: ${app.color}`}
+                >
+                  {app.shortName.slice(0, 2)}
+                </div>
+                <div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <h2 class="text-xl font-extrabold text-slate-900">{app.name}</h2>
+                    <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-xs font-bold">
+                      {supported.length}개 지자체 지원
+                    </span>
+                  </div>
+                  <p class="text-sm text-slate-600 mt-1">{app.description}</p>
+                  <p class="text-xs text-slate-400 mt-1">운영기관: {app.provider}</p>
+                </div>
+              </div>
+
+              <div class="flex flex-wrap sm:flex-nowrap gap-2 shrink-0">
+                <a
+                  href={app.androidUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-bold transition"
+                >
+                  ▶ Google Play
+                </a>
+                <a
+                  href={app.iosUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs sm:text-sm font-bold transition"
+                >
+                   App Store
+                </a>
+              </div>
+            </div>
+
+            <!-- 4-step guide -->
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+              {app.installSteps.map((s) => (
+                <div class="bg-slate-50 rounded-xl p-3.5 border border-slate-100">
+                  <span class="inline-flex w-5 h-5 rounded-full bg-sky-600 text-white text-[11px] font-bold items-center justify-center mb-1.5">
+                    {s.step}
+                  </span>
+                  <h3 class="font-bold text-xs sm:text-sm text-slate-900">{s.title}</h3>
+                  <p class="text-xs text-slate-600 mt-1 leading-relaxed">{s.detail}</p>
+                </div>
+              ))}
+            </div>
+
+            <!-- Supported Regions Chips -->
+            {supported.length > 0 && (
+              <div>
+                <p class="text-xs font-bold text-slate-500 mb-2">지원 지자체 바로가기:</p>
+                <div class="flex flex-wrap gap-1.5">
+                  {supported.slice(0, 24).map((r) => (
+                    <a
+                      href={`/gift/${r.id}`}
+                      class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-sky-100 text-slate-700 hover:text-sky-800 text-xs font-medium transition"
+                    >
+                      {r.sidoShort} {r.sigungu} ({r.name})
+                    </a>
+                  ))}
+                  {supported.length > 24 && (
+                    <span class="px-2.5 py-1 rounded-lg bg-slate-50 text-slate-400 text-xs">
+                      외 {supported.length - 24}개 지자체
+                    </span>
+                  )}
+                </div>
+              </div>
+            )}
+          </article>
+        );
+      })}
+    </div>
+  </div>
+</BaseLayout>

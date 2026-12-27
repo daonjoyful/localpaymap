@@ -1,0 +1,142 @@
+export interface InstallStep {
+  step: number;
+  title: string;
+  detail: string;
+}
+
+export interface AppMaster {
+  id: string;
+  name: string;
+  shortName: string;
+  provider: string;
+  color: string;
+  description: string;
+  supportedTypes: string[];
+  androidUrl: string;
+  iosUrl: string;
+  officialUrl: string;
+  merchantSearchGuide: string;
+  installSteps: InstallStep[];
+}
+
+export interface RegionBenefit {
+  discountRate: number;
+  specialDiscountRate: number;
+  benefitType: string;
+  monthlyLimit: number;
+  holdingLimit: number;
+  taxDeductionRate: number;
+  traditionalMarketTaxRate: number;
+  issueSchedule: string;
+  budgetStatus: 'active' | 'low' | 'exhausted';
+  allowNonResident: boolean;
+  isTravelHotspot: boolean;
+  populationDeclineBonus: boolean;
+  note: string;
+}
+
+export interface RegionMerchants {
+  summary: string;
+  allowedCategories: string[];
+  restrictedCategories: string[];
+  merchantSearchUrl: string;
+  merchantSearchTip: string;
+  publicDataCode: string;
+}
+
+export interface UsageStep {
+  title: string;
+  detail: string;
+}
+
+export interface RegionFaq {
+  q: string;
+  a: string;
+}
+
+export interface RegionSeo {
+  metaTitle: string;
+  metaDescription: string;
+  keywords: string;
+  noindex?: boolean;
+}
+
+export interface RegionItem {
+  id: string;
+  sidoCode: string;
+  sidoName: string;
+  sidoShort: string;
+  sidoOrder: number;
+  sigungu: string;
+  name: string;
+  types: string[];
+  officialUrl: string;
+  appId: string;
+  benefit: RegionBenefit;
+  merchants: RegionMerchants;
+  usageSteps: UsageStep[];
+  faqs: RegionFaq[];
+  seo: RegionSeo;
+  updatedAt: string;
+  isCustom?: boolean;
+  isHidden?: boolean;
+}
+
+export interface SiteSettings {
+  siteName: string;
+  tagline: string;
+  siteUrl: string;
+  announcementBanner: string;
+  announcementActive: boolean;
+  ga4Id: string;
+  naverVerification: string;
+  googleVerification: string;
+  adsenseId: string;
+  indexNowKey: string;
+  publicDataApiKey: string;
+  contactEmail: string;
+  updatedAt: string;
+}
+
+export interface IndexRecord {
+  path: string;
+  googleStatus: 'unknown' | 'submitted' | 'indexed' | 'error';
+  naverStatus: 'unknown' | 'submitted' | 'indexed' | 'error';
+  bingStatus: 'unknown' | 'submitted' | 'indexed' | 'error';
+  lastSubmittedAt?: string;
+  httpStatus?: number;
+  externalUrlStatus?: number;
+  lastCheckedAt?: string;
+  note?: string;
+}
+
+export interface DailyStats {
+  date: string;
+  pageViews: number;
+  regionViews: Record<string, number>;
+  appClicks: Record<string, number>;
+  merchantClicks: Record<string, number>;
+  calculatorUses: number;
+  compareUses: number;
+  searches: Record<string, number>;
+  zeroSearches: Record<string, number>;
+}
+
+export interface UserReport {
+  id: string;
+  regionId: string;
+  regionName: string;
+  reportType: 'discount' | 'budget' | 'link' | 'app' | 'other';
+  message: string;
+  suggestedDiscountRate?: number;
+  suggestedBudgetStatus?: 'active' | 'low' | 'exhausted';
+  status: 'pending' | 'approved' | 'rejected';
+  createdAt: string;
+  resolvedAt?: string;
+}
+
+export interface AdminAuthConfig {
+  username: string;
+  passwordHash?: string; // SHA-256 hex if customized in KV
+  updatedAt?: string;
+}

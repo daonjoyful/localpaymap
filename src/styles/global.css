@@ -1,0 +1,34 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --brand-primary: #0f4c81;
+    --brand-accent: #0d9488;
+    --brand-warm: #f59e0b;
+    --surface: #f8fafc;
+  }
+
+  html {
+    font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    background-color: #f8fafc;
+    color: #0f172a;
+  }
+}
+
+/* Custom utility styling */
+.glass-card {
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(226, 232, 240, 0.8);
+}
+
+.gradient-hero {
+  background: radial-gradient(circle at 15% 15%, rgba(14, 165, 233, 0.14), transparent 45%),
+              radial-gradient(circle at 85% 20%, rgba(13, 148, 136, 0.14), transparent 40%),
+              linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
+}

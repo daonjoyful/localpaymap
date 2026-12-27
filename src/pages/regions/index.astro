@@ -1,0 +1,28 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import RegionExplorer from '../../components/RegionExplorer';
+import { getAllApps, getAllRegions } from '../../lib/store';
+
+const env = Astro.locals.runtime?.env;
+const [regions, apps] = await Promise.all([getAllRegions(env, false), getAllApps(env)]);
+const initialQuery = Astro.url.searchParams.get('q') || '';
+---
+
+<BaseLayout
+  title="전국 지역사랑상품권 전체 목록"
+  description={`전국 17개 시·도 ${regions.length}개 지역사랑상품권의 할인율, 구매한도, 발행형태, 전용 앱 및 가맹점 정보를 검색하고 비교하세요.`}
+>
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
+    <div class="mb-6">
+      <nav class="text-xs text-slate-500 mb-2">
+        <a href="/" class="hover:text-slate-900">홈</a> / <span class="text-slate-800 font-semibold">전국 상품권</span>
+      </nav>
+      <h1 class="text-2xl sm:text-3xl font-black text-slate-900">전국 지역사랑상품권 통합 목록</h1>
+      <p class="text-sm text-slate-600 mt-1">
+        시·도별, 발행형태(카드/모바일/지류), 할인율순으로 전국 {regions.length}개 지역화폐를 실시간 검색할 수 있습니다.
+      </p>
+    </div>
+
+    <RegionExplorer client:load regions={regions} apps={apps} initialQuery={initialQuery} />
+  </div>
+</BaseLayout>

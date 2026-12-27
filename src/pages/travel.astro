@@ -1,0 +1,70 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { getAllApps, getAllRegions } from '../lib/store';
+import { formatManwon, formatWon } from '../lib/format';
+
+const env = Astro.locals.runtime?.env;
+const [regions, apps] = await Promise.all([getAllRegions(env, false), getAllApps(env)]);
+const appMap = new Map(apps.map((a) => [a.id, a]));
+const travelList = regions
+  .filter((r) => r.benefit.isTravelHotspot)
+  .sort((a, b) => b.benefit.discountRate - a.benefit.discountRate);
+---
+
+<BaseLayout
+  title="국내 여행객 추천 지역사랑상품권 (외지인 구매 가능)"
+  description="제주 탐나는전, 부산 동백전, 경주페이, 강릉·속초·여수·전주 등 타지역 여행객도 미리 앱으로 충전해 7~10% 아낄 수 있는 여행지 지역화폐 가이드."
+>
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-8">
+    <div class="bg-gradient-to-br from-teal-700 to-sky-800 text-white rounded-3xl p-7 sm:p-9 shadow-md">
+      <span class="inline-block px-3 py-1 rounded-full bg-white/20 text-xs font-bold mb-3">
+        여행 경비 7~10% 아끼는 숨은 꿀팁
+      </span>
+      <h1 class="text-2xl sm:text-4xl font-black leading-tight">
+        외지인·여행객도 살 수 있는<br />전국 인기 여행지 지역사랑상품권
+      </h1>
+      <p class="mt-3 text-sm sm:text-base text-teal-50 max-w-2xl leading-relaxed">
+        지역사랑상품권은 해당 지역 주민만 살 수 있다고 오해하기 쉽지만, 대다수 지자체는 <strong>만 14세 이상 누구나</strong>
+        앱에서 충전해 맛집·카페·전통시장·숙박업소에서 할인받을 수 있습니다. 출발 전 미리 준비해 보세요!
+      </p>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+      {travelList.map((r) => {
+        const app = appMap.get(r.appId);
+        const maxSave = Math.round((r.benefit.monthlyLimit * r.benefit.discountRate) / 100);
+        return (
+          <a
+            href={`/gift/${r.id}`}
+            class="group bg-white rounded-2xl border border-slate-200 hover:border-teal-400 hover:shadow-md p-5 flex flex-col justify-between transition"
+          >
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <span class="px-2.5 py-0.5 rounded-md bg-teal-50 text-teal-800 text-xs font-bold">
+                  {r.sidoShort} · {r.sigungu}
+                </span>
+                <span class="text-xs font-semibold text-slate-500">{app?.shortName}</span>
+              </div>
+              <h2 class="text-lg font-extrabold text-slate-900 group-hover:text-teal-700 transition">
+                {r.name}
+              </h2>
+              <div class="mt-3 flex items-baseline gap-2">
+                <span class="text-2xl font-black text-teal-700">{r.benefit.discountRate}%</span>
+                <span class="text-xs text-slate-500">{r.benefit.benefitType}</span>
+                <span class="text-xs text-slate-400">·</span>
+                <span class="text-sm font-bold text-slate-800">월 {formatManwon(r.benefit.monthlyLimit)}</span>
+              </div>
+              <p class="text-xs text-slate-500 mt-2">
+                발행형태: {r.types.join(', ')}
+              </p>
+            </div>
+            <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
+              <span class="font-bold text-emerald-700">월 최대 {formatWon(maxSave)} 절약</span>
+              <span class="font-semibold text-slate-500 group-hover:text-teal-700">앱 설치·가맹점 →</span>
+            </div>
+          </a>
+        );
+      })}
+    </div>
+  </div>
+</BaseLayout>

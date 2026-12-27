@@ -1,0 +1,29 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import RegionCompareRanking from '../components/RegionCompareRanking';
+import { getAllApps, getAllRegions } from '../lib/store';
+
+const env = Astro.locals.runtime?.env;
+const [regions, apps] = await Promise.all([getAllRegions(env, false), getAllApps(env)]);
+---
+
+<BaseLayout
+  title="전국 지역사랑상품권 할인율 TOP 랭킹 & 지역 비교"
+  description="전국 17개 시·도 지역사랑상품권 중 할인율과 월 구매한도가 가장 높은 지역 TOP 랭킹을 확인하고, 최대 3개 지역을 나란히 비교하세요."
+>
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-6">
+    <div>
+      <span class="inline-block px-2.5 py-1 rounded-full bg-sky-100 text-sky-800 text-xs font-bold mb-2">
+        전국 혜택 랭킹 · 다중 지역 비교기
+      </span>
+      <h1 class="text-2xl sm:text-4xl font-black text-slate-900">
+        전국 지역화폐 할인율 TOP 랭킹 & 비교
+      </h1>
+      <p class="text-sm sm:text-base text-slate-600 mt-2">
+        전국에서 혜택이 가장 큰 지역을 한눈에 순위로 보고, 거주지·직장·여행지 상품권을 최대 3곳까지 나란히 비교해 보세요.
+      </p>
+    </div>
+
+    <RegionCompareRanking client:load regions={regions} apps={apps} />
+  </div>
+</BaseLayout>

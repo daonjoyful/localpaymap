@@ -1,0 +1,9 @@
+name = "localpaymap"
+compatibility_date = "2025-04-01"
+compatibility_flags = ["nodejs_compat"]
+pages_build_output_dir = "./dist"
+
+[[kv_namespaces]]
+binding = "LOCALPAY_KV"
+id = "163a1cd3db504363999cabed250d8ced"
+preview_id = "163a1cd3db504363999cabed250d8ced"

@@ -1,0 +1,51 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import RegionExplorer from '../../components/RegionExplorer';
+import { getAllApps, getAllRegions } from '../../lib/store';
+import { SIDO_LIST } from '../../lib/format';
+
+const sidoParam = Astro.params.sido || '';
+const sidoInfo = SIDO_LIST.find((s) => s.code === sidoParam);
+if (!sidoInfo) {
+  return Astro.redirect('/regions');
+}
+
+const env = Astro.locals.runtime?.env;
+const [regions, apps] = await Promise.all([getAllRegions(env, false), getAllApps(env)]);
+const sidoRegions = regions.filter((r) => r.sidoCode === sidoInfo.code);
+const maxDiscount = sidoRegions.reduce((m, r) => Math.max(m, r.benefit.discountRate), 0);
+---
+
+<BaseLayout
+  title={`${sidoInfo.name} 지역사랑상품권 (${sidoRegions.length}개) 할인·앱·가맹점`}
+  description={`${sidoInfo.name} 관내 ${sidoRegions.length}개 지역사랑상품권의 할인율(최대 ${maxDiscount}%), 월 구매한도, 사용처(가맹점), 전용 앱 설치 및 다운로드 안내.`}
+>
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
+    <div class="mb-6">
+      <nav class="text-xs text-slate-500 mb-2">
+        <a href="/" class="hover:text-slate-900">홈</a> /{' '}
+        <a href="/regions" class="hover:text-slate-900">전국 상품권</a> /{' '}
+        <span class="text-slate-800 font-semibold">{sidoInfo.name}</span>
+      </nav>
+      <div class="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 class="text-2xl sm:text-3xl font-black text-slate-900">
+            {sidoInfo.name} 지역사랑상품권 총정리
+          </h1>
+          <p class="text-sm text-slate-600 mt-1">
+            {sidoInfo.name} 내 <strong>{sidoRegions.length}개</strong> 지자체 상품권 · 평시 최대{' '}
+            <strong class="text-sky-700">{maxDiscount}%</strong> 할인·캐시백 혜택
+          </p>
+        </div>
+        <a
+          href="/compare"
+          class="px-4 py-2 rounded-xl bg-sky-50 text-sky-700 border border-sky-200 text-xs font-bold hover:bg-sky-100 transition"
+        >
+          타 지역과 혜택 비교하기 →
+        </a>
+      </div>
+    </div>
+
+    <RegionExplorer client:load regions={regions} apps={apps} initialSido={sidoInfo.code} />
+  </div>
+</BaseLayout>

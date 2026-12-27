@@ -1,0 +1,30 @@
+{
+  "name": "localpaymap",
+  "type": "module",
+  "version": "1.0.0",
+  "description": "전국 지역사랑상품권 혜택·가맹점·앱 설치 안내 및 관리자 플랫폼 (로컬페이맵)",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "wrangler pages dev ./dist",
+    "sync:laiis": "node scripts/parse-laiis-raw.mjs && node scripts/build-seed-data.mjs",
+    "deploy": "astro build && wrangler pages deploy ./dist"
+  },
+  "dependencies": {
+    "@astrojs/cloudflare": "^12.5.0",
+    "@astrojs/react": "^4.2.0",
+    "@tailwindcss/vite": "^4.1.0",
+    "astro": "^5.7.0",
+    "lucide-react": "^0.475.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "tailwindcss": "^4.1.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20250401.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "typescript": "^5.8.0",
+    "wrangler": "^4.10.0"
+  }
+}

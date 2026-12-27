@@ -1,0 +1,1785 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import type {
+  AppMaster,
+  DailyStats,
+  IndexRecord,
+  RegionItem,
+  SiteSettings,
+  UserReport,
+} from '../lib/types';
+import { SIDO_LIST, formatManwon, getBudgetStatusMeta } from '../lib/format';
+
+type TabKey = 'dashboard' | 'indexing' | 'analytics' | 'regions' | 'apps' | 'settings';
+
+interface OverviewResponse {
+  user: string;
+  kvStatus: { connected: boolean; mode: 'cloudflare-kv' | 'memory-fallback' };
+  settings: SiteSettings;
+  regions: RegionItem[];
+  apps: AppMaster[];
+  indexRecords: Record<string, IndexRecord>;
+  stats: DailyStats[];
+  reports: UserReport[];
+}
+
+export default function AdminConsole() {
+  const [tab, setTab] = useState<TabKey>('dashboard');
+  const [data, setData] = useState<OverviewResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [toast, setToast] = useState<{ type: 'ok' | 'err'; msg: string } | null>(null);
+
+  // Region CMS state
+  const [regionQuery, setRegionQuery] = useState('');
+  const [regionSido, setRegionSido] = useState('all');
+  const [regionBudget, setRegionBudget] = useState('all');
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkDiscount, setBulkDiscount] = useState('');
+  const [bulkLimit, setBulkLimit] = useState('');
+  const [bulkStatus, setBulkStatus] = useState('');
+  const [editingRegion, setEditingRegion] = useState<RegionItem | null>(null);
+
+  // App CMS state
+  const [editingApp, setEditingApp] = useState<AppMaster | null>(null);
+
+  // Indexing state
+  const [indexFilter, setIndexFilter] = useState<'all' | 'unsubmitted' | 'submitted' | 'indexed' | 'error'>('all');
+  const [indexQuery, setIndexQuery] = useState('');
+  const [selectedPaths, setSelectedPaths] = useState<string[]>([]);
+  const [busyIndexing, setBusyIndexing] = useState(false);
+
+  // Analytics state
+  const [statsRange, setStatsRange] = useState<7 | 14 | 30>(14);
+
+  // Settings state
+  const [settingsDraft, setSettingsDraft] = useState<SiteSettings | null>(null);
+  const [pwForm, setPwForm] = useState({ username: 'admin', newPassword: '' });
+
+  const notify = (msg: string, type: 'ok' | 'err' = 'ok') => {
+    setToast({ msg, type });
+    setTimeout(() => setToast(null), 3500);
+  };
+
+  const fetchOverview = async () => {
+    setLoading(true);
+    try {
+      const res = await fetch('/api/admin/overview');
+      if (res.status === 401) {
+        window.location.href = '/admin/login';
+        return;
+      }
+      const json = (await res.json()) as OverviewResponse;
+      setData(json);
+      setSettingsDraft(json.settings);
+      setPwForm((p) => ({ ...p, username: json.user || 'admin' }));
+    } catch {
+      notify('관리자 데이터를 불러오지 못했습니다.', 'err');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchOverview();
+  }, []);
+
+  const handleLogout = async () => {
+    await fetch('/api/admin/logout', { method: 'POST' });
+    window.location.href = '/admin/login';
+  };
+
+  // Aggregated Analytics
+  const analytics = useMemo(() => {
+    if (!data) return null;
+    const slice = data.stats.slice(-statsRange);
+    let totalViews = 0;
+    let totalAppClicks = 0;
+    let totalMerchantClicks = 0;
+    let totalCalc = 0;
+    let totalCompare = 0;
+    const regionViews: Record<string, number> = {};
+    const appClicks: Record<string, number> = {};
+    const merchantClicks: Record<string, number> = {};
+    const searches: Record<string, number> = {};
+    const zeroSearches: Record<string, number> = {};
+
+    for (const d of slice) {
+      totalViews += d.pageViews || 0;
+      totalCalc += d.calculatorUses || 0;
+      totalCompare += d.compareUses || 0;
+      for (const [k, v] of Object.entries(d.regionViews || {})) {
+        regionViews[k] = (regionViews[k] || 0) + v;
+      }
+      for (const [k, v] of Object.entries(d.appClicks || {})) {
+        appClicks[k] = (appClicks[k] || 0) + v;
+        totalAppClicks += v;
+      }
+      for (const [k, v] of Object.entries(d.merchantClicks || {})) {
+        merchantClicks[k] = (merchantClicks[k] || 0) + v;
+        totalMerchantClicks += v;
+      }
+      for (const [k, v] of Object.entries(d.searches || {})) {
+        searches[k] = (searches[k] || 0) + v;
+      }
+      for (const [k, v] of Object.entries(d.zeroSearches || {})) {
+        zeroSearches[k] = (zeroSearches[k] || 0) + v;
+      }
+    }
+
+    const topRegions = Object.entries(regionViews)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 10)
+      .map(([id, views]) => {
+        const reg = data.regions.find((r) => r.id === id);
+        return { id, name: reg ? `${reg.sidoShort} ${reg.sigungu} (${reg.name})` : id, views, merchantClicks: merchantClicks[id] || 0 };
+      });
+
+    const topApps = Object.entries(appClicks)
+      .sort((a, b) => b[1] - a[1])
+      .map(([id, clicks]) => {
+        const app = data.apps.find((a) => a.id === id);
+        return { id, name: app?.name || id, clicks };
+      });
+
+    const topSearches = Object.entries(searches)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 12);
+
+    const topZeroSearches = Object.entries(zeroSearches)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 12);
+
+    const maxDailyPv = Math.max(...slice.map((s) => s.pageViews || 0), 1);
+
+    return {
+      slice,
+      maxDailyPv,
+      totalViews,
+      totalAppClicks,
+      totalMerchantClicks,
+      totalCalc,
+      totalCompare,
+      topRegions,
+      topApps,
+      topSearches,
+      topZeroSearches,
+    };
+  }, [data, statsRange]);
+
+  // All indexable URLs
+  const allUrls = useMemo(() => {
+    if (!data) return [];
+    const base = [
+      { path: '/', label: '메인 홈', type: '핵심', regionId: '', noindex: false },
+      { path: '/regions', label: '전국 상품권 목록', type: '핵심', regionId: '', noindex: false },
+      { path: '/compare', label: '전국 혜택 TOP 랭킹 · 비교', type: '핵심', regionId: '', noindex: false },
+      { path: '/calculator', label: '절약액 계산기', type: '핵심', regionId: '', noindex: false },
+      { path: '/apps', label: '앱 설치 · 다운로드', type: '핵심', regionId: '', noindex: false },
+      { path: '/travel', label: '여행객 추천 상품권', type: '핵심', regionId: '', noindex: false },
+      ...SIDO_LIST.map((s) => ({
+        path: `/regions/${s.code}`,
+        label: `${s.name} 목록`,
+        type: '시·도',
+        regionId: '',
+        noindex: false,
+      })),
+      ...data.regions
+        .filter((r) => !r.isHidden)
+        .map((r) => ({
+          path: `/gift/${r.id}`,
+          label: `${r.sidoShort} ${r.sigungu} · ${r.name}`,
+          type: '지역상세',
+          regionId: r.id,
+          noindex: Boolean(r.seo?.noindex),
+        })),
+    ];
+
+    return base.map((u) => {
+      const rec = data.indexRecords[u.path] || {
+        path: u.path,
+        googleStatus: 'unknown',
+        naverStatus: 'unknown',
+        bingStatus: 'unknown',
+      };
+      return { ...u, rec };
+    });
+  }, [data]);
+
+  const filteredUrls = useMemo(() => {
+    const q = indexQuery.trim().toLowerCase();
+    return allUrls.filter((u) => {
+      if (q && !`${u.path} ${u.label}`.toLowerCase().includes(q)) return false;
+      if (indexFilter === 'unsubmitted') {
+        return u.rec.googleStatus === 'unknown' && u.rec.naverStatus === 'unknown';
+      }
+      if (indexFilter === 'submitted') {
+        return u.rec.googleStatus === 'submitted' || u.rec.naverStatus === 'submitted';
+      }
+      if (indexFilter === 'indexed') {
+        return u.rec.googleStatus === 'indexed' || u.rec.naverStatus === 'indexed';
+      }
+      if (indexFilter === 'error') {
+        return (
+          u.rec.googleStatus === 'error' ||
+          u.rec.naverStatus === 'error' ||
+          (u.rec.externalUrlStatus !== undefined && (u.rec.externalUrlStatus === 0 || u.rec.externalUrlStatus >= 400))
+        );
+      }
+      return true;
+    });
+  }, [allUrls, indexFilter, indexQuery]);
+
+  // Filtered Regions for CMS
+  const filteredRegions = useMemo(() => {
+    if (!data) return [];
+    const q = regionQuery.trim().toLowerCase();
+    return data.regions.filter((r) => {
+      if (regionSido !== 'all' && r.sidoCode !== regionSido) return false;
+      if (regionBudget !== 'all' && r.benefit.budgetStatus !== regionBudget) return false;
+      if (q && !`${r.sidoShort} ${r.sigungu} ${r.name} ${r.id}`.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [data, regionQuery, regionSido, regionBudget]);
+
+  // Actions
+  const handleSaveRegion = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingRegion) return;
+    const res = await fetch('/api/admin/regions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ region: editingRegion }),
+    });
+    if (res.ok) {
+      notify(`${editingRegion.name} 정보가 저장되었습니다.`);
+      setEditingRegion(null);
+      await fetchOverview();
+    } else {
+      notify('저장에 실패했습니다.', 'err');
+    }
+  };
+
+  const handleBulkPatch = async () => {
+    if (selectedIds.length === 0) return;
+    const patch: Record<string, unknown> = {};
+    if (bulkDiscount !== '') patch.discountRate = Number(bulkDiscount);
+    if (bulkLimit !== '') patch.monthlyLimit = Number(bulkLimit);
+    if (bulkStatus !== '') patch.budgetStatus = bulkStatus;
+    if (Object.keys(patch).length === 0) {
+      notify('변경할 항목을 하나 이상 입력하세요.', 'err');
+      return;
+    }
+    const res = await fetch('/api/admin/regions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'bulk', ids: selectedIds, patch }),
+    });
+    if (res.ok) {
+      notify(`${selectedIds.length}개 지역 정보가 일괄 수정되었습니다.`);
+      setSelectedIds([]);
+      setBulkDiscount('');
+      setBulkLimit('');
+      setBulkStatus('');
+      await fetchOverview();
+    } else {
+      notify('일괄 수정 실패', 'err');
+    }
+  };
+
+  const handleDeleteRegion = async (id: string, name: string) => {
+    if (!confirm(`정말 [${name}] 항목을 삭제하시겠습니까?`)) return;
+    const res = await fetch('/api/admin/regions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'delete', id }),
+    });
+    if (res.ok) {
+      notify(`${name} 항목이 삭제되었습니다.`);
+      await fetchOverview();
+    }
+  };
+
+  const handleSaveApp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingApp) return;
+    const res = await fetch('/api/admin/apps', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ app: editingApp }),
+    });
+    if (res.ok) {
+      notify(`[${editingApp.name}] 앱 정보가 저장되어 연동 지자체에 반영되었습니다.`);
+      setEditingApp(null);
+      await fetchOverview();
+    } else {
+      notify('앱 저장 실패', 'err');
+    }
+  };
+
+  const handleIndexNow = async (paths: string[]) => {
+    if (paths.length === 0) return;
+    setBusyIndexing(true);
+    try {
+      const res = await fetch('/api/admin/indexing', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'indexnow', paths }),
+      });
+      const json = (await res.json()) as { message?: string };
+      notify(json.message || 'IndexNow 제출 완료', res.ok ? 'ok' : 'err');
+      await fetchOverview();
+    } finally {
+      setBusyIndexing(false);
+    }
+  };
+
+  const handleMarkStatus = async (paths: string[], engine: 'googleStatus' | 'naverStatus', status: IndexRecord['googleStatus']) => {
+    const updates: Record<string, Partial<IndexRecord>> = {};
+    for (const p of paths) updates[p] = { [engine]: status };
+    const res = await fetch('/api/admin/indexing', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'update_status', updates }),
+    });
+    if (res.ok) {
+      notify(`${paths.length}건 색인 상태가 업데이트되었습니다.`);
+      await fetchOverview();
+    }
+  };
+
+  const handleCheckLinks = async () => {
+    if (!data) return;
+    setBusyIndexing(true);
+    try {
+      const targetIds =
+        selectedPaths.length > 0
+          ? selectedPaths.filter((p) => p.startsWith('/gift/')).map((p) => p.replace('/gift/', '')).slice(0, 15)
+          : data.regions.slice(0, 15).map((r) => r.id);
+      const res = await fetch('/api/admin/indexing', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'check_links', regionIds: targetIds }),
+      });
+      const json = (await res.json()) as { results?: { status: number }[] };
+      const broken = (json.results || []).filter((r) => r.status === 0 || r.status >= 400).length;
+      notify(`외부 링크 ${json.results?.length || 0}건 점검 완료 (오류/타임아웃 ${broken}건)`);
+      await fetchOverview();
+    } finally {
+      setBusyIndexing(false);
+    }
+  };
+
+  const handleReportAction = async (id: string, status: 'approved' | 'rejected', applyToRegion = false) => {
+    const res = await fetch('/api/admin/reports', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, status, applyToRegion }),
+    });
+    if (res.ok) {
+      notify(status === 'approved' ? (applyToRegion ? '승인 및 지역 정보 자동 반영 완료' : '승인 완료') : '반려 처리됨');
+      await fetchOverview();
+    }
+  };
+
+  const handleSaveSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!settingsDraft) return;
+    const res = await fetch('/api/admin/settings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ settings: settingsDraft }),
+    });
+    if (res.ok) {
+      notify('사이트 전역 설정이 저장되었습니다.');
+      await fetchOverview();
+    } else {
+      notify('설정 저장 실패', 'err');
+    }
+  };
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const res = await fetch('/api/admin/settings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'change_password', ...pwForm }),
+    });
+    const json = (await res.json()) as { error?: string };
+    if (res.ok) {
+      notify('관리자 로그인 정보가 변경되었습니다.');
+      setPwForm((p) => ({ ...p, newPassword: '' }));
+    } else {
+      notify(json.error || '비밀번호 변경 실패', 'err');
+    }
+  };
+
+  const downloadCsv = () => {
+    if (!analytics) return;
+    const rows = [
+      ['날짜', '페이지뷰', '계산기 사용', '비교기 사용', '앱 클릭수', '가맹점 클릭수'],
+      ...analytics.slice.map((d) => [
+        d.date,
+        d.pageViews,
+        d.calculatorUses,
+        d.compareUses,
+        Object.values(d.appClicks || {}).reduce((a, b) => a + b, 0),
+        Object.values(d.merchantClicks || {}).reduce((a, b) => a + b, 0),
+      ]),
+    ];
+    const csv = '\uFEFF' + rows.map((r) => r.join(',')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `localpaymap-stats-${statsRange}d.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const openCreateRegion = () => {
+    setEditingRegion({
+      id: `custom-${Date.now().toString(36)}`,
+      sidoCode: 'seoul',
+      sidoName: '서울특별시',
+      sidoShort: '서울',
+      sidoOrder: 1,
+      sigungu: '',
+      name: '',
+      types: ['모바일', '카드형'],
+      officialUrl: '',
+      appId: data?.apps[0]?.id || 'chak',
+      benefit: {
+        discountRate: 7,
+        specialDiscountRate: 10,
+        benefitType: '선할인',
+        monthlyLimit: 500000,
+        holdingLimit: 1500000,
+        taxDeductionRate: 30,
+        traditionalMarketTaxRate: 40,
+        issueSchedule: '매월 1일 오전 9시 발행',
+        budgetStatus: 'active',
+        allowNonResident: true,
+        isTravelHotspot: false,
+        populationDeclineBonus: false,
+        note: '',
+      },
+      merchants: {
+        summary: '관내 등록 소상공인 가맹점',
+        allowedCategories: ['음식점·카페', '전통시장·동네마트', '병원·약국', '학원'],
+        restrictedCategories: ['대형마트·백화점', '연매출 30억 초과 사업장'],
+        merchantSearchUrl: '',
+        merchantSearchTip: '전용 앱 내 [가맹점 찾기]에서 조회 가능',
+        publicDataCode: '',
+      },
+      usageSteps: [
+        { title: '전용 앱 설치 및 가입', detail: '앱스토어에서 공식 앱을 설치하고 본인인증을 진행합니다.' },
+        { title: '계좌 연결 및 할인 충전', detail: '본인 명의 계좌 연결 후 월 한도 내에서 충전합니다.' },
+      ],
+      faqs: [{ q: '타지역민도 구매 가능한가요?', a: '네, 만 14세 이상이면 앱에서 충전 가능합니다.' }],
+      seo: { metaTitle: '', metaDescription: '', keywords: '', noindex: false },
+      updatedAt: new Date().toISOString().slice(0, 10),
+      isCustom: true,
+    });
+  };
+
+  if (loading || !data || !analytics || !settingsDraft) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-100">
+        <div className="text-center space-y-2">
+          <div className="w-10 h-10 border-4 border-sky-600 border-t-transparent rounded-full animate-spin mx-auto" />
+          <p className="text-sm font-semibold text-slate-600">관리자 콘솔 데이터를 불러오는 중...</p>
+        </div>
+      </div>
+    );
+  }
+
+  const pendingReports = data.reports.filter((r) => r.status === 'pending');
+  const activeCount = data.regions.filter((r) => !r.isHidden && r.benefit.budgetStatus === 'active').length;
+  const lowOrExhaustedCount = data.regions.filter((r) => !r.isHidden && r.benefit.budgetStatus !== 'active').length;
+  const indexedCount = allUrls.filter((u) => u.rec.googleStatus === 'indexed' || u.rec.naverStatus === 'indexed').length;
+  const submittedCount = allUrls.filter((u) => u.rec.googleStatus === 'submitted' || u.rec.naverStatus === 'submitted').length;
+
+  const navItems: { key: TabKey; label: string; badge?: number }[] = [
+    { key: 'dashboard', label: '대시보드' },
+    { key: 'indexing', label: '색인 · SEO 관리' },
+    { key: 'analytics', label: '통계 · 전환 분석' },
+    { key: 'regions', label: '상품권 상세 관리', badge: data.regions.length },
+    { key: 'apps', label: '앱 마스터 관리', badge: data.apps.length },
+    { key: 'settings', label: '제보함 · 사이트 설정', badge: pendingReports.length || undefined },
+  ];
+
+  return (
+    <div className="min-h-screen flex flex-col lg:flex-row bg-slate-100">
+      {/* Toast */}
+      {toast && (
+        <div
+          className={`fixed bottom-5 right-5 z-50 px-5 py-3 rounded-xl shadow-lg text-sm font-bold text-white ${
+            toast.type === 'ok' ? 'bg-slate-900' : 'bg-rose-600'
+          }`}
+        >
+          {toast.msg}
+        </div>
+      )}
+
+      {/* Sidebar */}
+      <aside className="w-full lg:w-64 bg-slate-950 text-slate-200 flex flex-col shrink-0">
+        <div className="p-5 border-b border-slate-800 flex items-center justify-between">
+          <div>
+            <span className="text-base font-black text-white block">{data.settings.siteName}</span>
+            <span className="text-[11px] text-slate-400">Admin Console</span>
+          </div>
+          <a href="/" target="_blank" className="text-[11px] px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-300 font-semibold">
+            사이트 ↗
+          </a>
+        </div>
+
+        <nav className="p-3 flex lg:flex-col gap-1 overflow-x-auto">
+          {navItems.map((item) => (
+            <button
+              key={item.key}
+              type="button"
+              onClick={() => setTab(item.key)}
+              className={`flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition ${
+                tab === item.key
+                  ? 'bg-sky-600 text-white shadow-sm'
+                  : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
+              }`}
+            >
+              <span>{item.label}</span>
+              {item.badge !== undefined && (
+                <span className={`px-2 py-0.5 rounded-full text-[10px] ${tab === item.key ? 'bg-white/20 text-white' : 'bg-slate-800 text-slate-300'}`}>
+                  {item.badge}
+                </span>
+              )}
+            </button>
+          ))}
+        </nav>
+
+        <div className="mt-auto p-4 border-t border-slate-800 hidden lg:block space-y-3">
+          <div className={`rounded-xl p-3 text-xs border ${data.kvStatus.connected ? 'bg-emerald-950/60 border-emerald-800 text-emerald-300' : 'bg-amber-950/60 border-amber-800 text-amber-200'}`}>
+            <strong className="block">저장소: {data.kvStatus.connected ? 'Cloudflare KV 연결됨' : '메모리 임시 모드'}</strong>
+            <span className="text-[11px] opacity-80">
+              {data.kvStatus.connected ? 'LOCALPAY_KV 정상 작동중' : 'Pages 설정에서 LOCALPAY_KV 바인딩 필요'}
+            </span>
+          </div>
+          <div className="flex items-center justify-between text-xs text-slate-400">
+            <span>계정: <strong className="text-white">{data.user}</strong></span>
+            <button type="button" onClick={handleLogout} className="text-rose-400 hover:text-rose-300 font-semibold">
+              로그아웃
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      {/* Main Content */}
+      <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1400px] w-full mx-auto space-y-6">
+        {!data.kvStatus.connected && (
+          <div className="bg-amber-50 border border-amber-300 text-amber-900 rounded-2xl p-4 text-xs sm:text-sm">
+            <strong>참고 (KV 바인딩 안내):</strong> 현재 로컬 메모리 모드로 동작 중입니다. 영구 저장을 위해 Cloudflare Pages →
+            <strong> Settings → Functions → KV namespace bindings</strong>에서 변수명 <code>LOCALPAY_KV</code>를 연결해 주세요.
+          </div>
+        )}
+
+        {/* ==================== 1. DASHBOARD ==================== */}
+        {tab === 'dashboard' && (
+          <div className="space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h1 className="text-2xl font-black text-slate-900">통합 운영 대시보드</h1>
+                <p className="text-sm text-slate-500">전국 지역사랑상품권 데이터, 검색 색인, 트래픽 및 전환 현황 요약</p>
+              </div>
+              <button
+                type="button"
+                onClick={fetchOverview}
+                className="px-4 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-xs font-bold text-slate-700"
+              >
+                새로고침 ↻
+              </button>
+            </div>
+
+            {/* KPI Cards */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+                <span className="text-xs font-semibold text-slate-500">등록 상품권 / 운영앱</span>
+                <strong className="text-3xl font-black text-slate-900 block mt-1">{data.regions.length}개</strong>
+                <span className="text-xs text-emerald-700 font-semibold">
+                  정상 {activeCount} · 마감/소진 {lowOrExhaustedCount} · 앱 {data.apps.length}종
+                </span>
+              </div>
+              <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+                <span className="text-xs font-semibold text-slate-500">최근 {statsRange}일 페이지뷰</span>
+                <strong className="text-3xl font-black text-sky-700 block mt-1">
+                  {analytics.totalViews.toLocaleString('ko-KR')}
+                </strong>
+                <span className="text-xs text-slate-500">
+                  계산기 {analytics.totalCalc}회 · 비교기 {analytics.totalCompare}회
+                </span>
+              </div>
+              <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+                <span className="text-xs font-semibold text-slate-500">앱 다운로드 / 가맹점 클릭</span>
+                <strong className="text-3xl font-black text-teal-700 block mt-1">
+                  {(analytics.totalAppClicks + analytics.totalMerchantClicks).toLocaleString('ko-KR')}
+                </strong>
+                <span className="text-xs text-slate-500">
+                  앱 {analytics.totalAppClicks} · 가맹점 {analytics.totalMerchantClicks}
+                </span>
+              </div>
+              <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+                <span className="text-xs font-semibold text-slate-500">SEO 색인 / 대기 제보</span>
+                <strong className="text-3xl font-black text-indigo-700 block mt-1">
+                  {indexedCount + submittedCount} / {allUrls.length}
+                </strong>
+                <span className="text-xs text-amber-700 font-semibold">
+                  대기 중 사용자 제보 {pendingReports.length}건
+                </span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              {/* Mini Traffic Chart */}
+              <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+                <div className="flex items-center justify-between mb-4">
+                  <h2 className="font-bold text-slate-900">최근 {statsRange}일 방문(페이지뷰) 추이</h2>
+                  <button type="button" onClick={() => setTab('analytics')} className="text-xs font-bold text-sky-600">
+                    상세 통계 →
+                  </button>
+                </div>
+                <div className="h-44 flex items-end gap-1.5 pt-4">
+                  {analytics.slice.map((d) => {
+                    const h = Math.max(4, Math.round((d.pageViews / analytics.maxDailyPv) * 100));
+                    return (
+                      <div key={d.date} className="flex-1 flex flex-col items-center gap-1 group">
+                        <span className="text-[10px] font-bold text-slate-600 opacity-0 group-hover:opacity-100 transition">
+                          {d.pageViews}
+                        </span>
+                        <div className="w-full bg-sky-100 rounded-t-md overflow-hidden flex items-end h-32">
+                          <div className="w-full bg-sky-600 rounded-t-md transition-all" style={{ height: `${h}%` }} />
+                        </div>
+                        <span className="text-[9px] text-slate-400">{d.date.slice(5)}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Pending User Reports */}
+              <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+                <div className="flex items-center justify-between">
+                  <h2 className="font-bold text-slate-900">대기 중 사용자 제보 ({pendingReports.length})</h2>
+                  <button type="button" onClick={() => setTab('settings')} className="text-xs font-bold text-sky-600">
+                    전체 보기 →
+                  </button>
+                </div>
+                {pendingReports.length === 0 ? (
+                  <p className="text-sm text-slate-400 py-8 text-center">처리 대기 중인 제보가 없습니다.</p>
+                ) : (
+                  <div className="space-y-2.5 max-h-60 overflow-y-auto">
+                    {pendingReports.slice(0, 5).map((r) => (
+                      <div key={r.id} className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-2">
+                        <div className="flex justify-between font-bold text-slate-800">
+                          <span>{r.regionName}</span>
+                          <span className="text-sky-600">{r.reportType}</span>
+                        </div>
+                        <p className="text-slate-600">{r.message}</p>
+                        <div className="flex gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => handleReportAction(r.id, 'approved', true)}
+                            className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold"
+                          >
+                            승인·자동반영
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleReportAction(r.id, 'rejected', false)}
+                            className="px-2.5 py-1 rounded-lg bg-slate-200 text-slate-700 font-bold"
+                          >
+                            반려
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ==================== 2. INDEXING & SEO ==================== */}
+        {tab === 'indexing' && (
+          <div className="space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h1 className="text-2xl font-black text-slate-900">색인 · SEO 관리</h1>
+                <p className="text-sm text-slate-500">
+                  전국 {allUrls.length}개 페이지의 구글·네이버 색인 상태 관리, IndexNow 제출 및 외부 링크 헬스체크
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <a href="/sitemap.xml" target="_blank" className="px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50">
+                  sitemap.xml ↗
+                </a>
+                <a href="/robots.txt" target="_blank" className="px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50">
+                  robots.txt ↗
+                </a>
+                <a href={`/${data.settings.indexNowKey}.txt`} target="_blank" className="px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50">
+                  IndexNow 키 ↗
+                </a>
+              </div>
+            </div>
+
+            {/* Action Toolbar */}
+            <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={busyIndexing}
+                  onClick={() => handleIndexNow(selectedPaths.length > 0 ? selectedPaths : allUrls.map((u) => u.path))}
+                  className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white text-xs font-bold"
+                >
+                  {busyIndexing ? '처리 중...' : selectedPaths.length > 0 ? `선택 ${selectedPaths.length}건 IndexNow 제출` : `전체 ${allUrls.length}건 IndexNow 일괄 제출`}
+                </button>
+                <button
+                  type="button"
+                  disabled={busyIndexing}
+                  onClick={handleCheckLinks}
+                  className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white text-xs font-bold"
+                >
+                  지자체 공식 링크 404 점검 (최대 15건)
+                </button>
+                {selectedPaths.length > 0 && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => handleMarkStatus(selectedPaths, 'googleStatus', 'indexed')}
+                      className="px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold"
+                    >
+                      선택 항목 Google 색인완료 표기
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleMarkStatus(selectedPaths, 'naverStatus', 'indexed')}
+                      className="px-3 py-2 rounded-xl bg-teal-50 border border-teal-200 text-teal-700 text-xs font-bold"
+                    >
+                      선택 항목 Naver 색인완료 표기
+                    </button>
+                  </>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
+                <input
+                  type="text"
+                  value={indexQuery}
+                  onChange={(e) => setIndexQuery(e.target.value)}
+                  placeholder="URL 경로 또는 지역명 검색..."
+                  className="flex-1 min-w-[200px] px-3 py-2 rounded-lg border border-slate-200 text-xs"
+                />
+                {(['all', 'unsubmitted', 'submitted', 'indexed', 'error'] as const).map((f) => (
+                  <button
+                    key={f}
+                    type="button"
+                    onClick={() => setIndexFilter(f)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold ${
+                      indexFilter === f ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600'
+                    }`}
+                  >
+                    {f === 'all' ? '전체' : f === 'unsubmitted' ? '미제출' : f === 'submitted' ? '제출됨' : f === 'indexed' ? '색인완료' : '오류'}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* URL Table */}
+            <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="bg-slate-50 border-b border-slate-200 text-slate-500">
+                    <th className="p-3 w-10">
+                      <input
+                        type="checkbox"
+                        checked={selectedPaths.length > 0 && selectedPaths.length === filteredUrls.slice(0, 80).length}
+                        onChange={(e) =>
+                          setSelectedPaths(e.target.checked ? filteredUrls.slice(0, 80).map((u) => u.path) : [])
+                        }
+                      />
+                    </th>
+                    <th className="p-3">URL 경로 / 페이지</th>
+                    <th className="p-3">구분</th>
+                    <th className="p-3">Google</th>
+                    <th className="p-3">Naver (IndexNow)</th>
+                    <th className="p-3">외부링크 상태</th>
+                    <th className="p-3">최근 제출일</th>
+                    <th className="p-3 text-right">작업</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {filteredUrls.slice(0, 80).map((u) => (
+                    <tr key={u.path} className="hover:bg-slate-50">
+                      <td className="p-3">
+                        <input
+                          type="checkbox"
+                          checked={selectedPaths.includes(u.path)}
+                          onChange={(e) =>
+                            setSelectedPaths((prev) =>
+                              e.target.checked ? [...prev, u.path] : prev.filter((x) => x !== u.path)
+                            )
+                          }
+                        />
+                      </td>
+                      <td className="p-3">
+                        <a href={u.path} target="_blank" className="font-bold text-sky-700 hover:underline block">
+                          {u.path}
+                        </a>
+                        <span className="text-slate-500">{u.label}</span>
+                        {u.noindex && <span className="ml-1.5 px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 font-bold">NOINDEX</span>}
+                      </td>
+                      <td className="p-3">
+                        <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-600 font-semibold">{u.type}</span>
+                      </td>
+                      <td className="p-3">
+                        <select
+                          value={u.rec.googleStatus}
+                          onChange={(e) => handleMarkStatus([u.path], 'googleStatus', e.target.value as any)}
+                          className="px-2 py-1 rounded border border-slate-200 bg-white text-[11px] font-semibold"
+                        >
+                          <option value="unknown">미확인</option>
+                          <option value="submitted">제출됨</option>
+                          <option value="indexed">색인완료</option>
+                          <option value="error">오류</option>
+                        </select>
+                      </td>
+                      <td className="p-3">
+                        <select
+                          value={u.rec.naverStatus}
+                          onChange={(e) => handleMarkStatus([u.path], 'naverStatus', e.target.value as any)}
+                          className="px-2 py-1 rounded border border-slate-200 bg-white text-[11px] font-semibold"
+                        >
+                          <option value="unknown">미확인</option>
+                          <option value="submitted">제출됨</option>
+                          <option value="indexed">색인완료</option>
+                          <option value="error">오류</option>
+                        </select>
+                      </td>
+                      <td className="p-3">
+                        {u.rec.externalUrlStatus === undefined ? (
+                          <span className="text-slate-400">미점검</span>
+                        ) : u.rec.externalUrlStatus >= 200 && u.rec.externalUrlStatus < 400 ? (
+                          <span className="text-emerald-700 font-bold">HTTP {u.rec.externalUrlStatus}</span>
+                        ) : (
+                          <span className="text-rose-600 font-bold">오류 ({u.rec.externalUrlStatus || 'Timeout'})</span>
+                        )}
+                      </td>
+                      <td className="p-3 text-slate-500">
+                        {u.rec.lastSubmittedAt ? u.rec.lastSubmittedAt.slice(0, 16).replace('T', ' ') : '-'}
+                      </td>
+                      <td className="p-3 text-right">
+                        <button
+                          type="button"
+                          onClick={() => handleIndexNow([u.path])}
+                          className="px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 font-bold"
+                        >
+                          제출
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {filteredUrls.length > 80 && (
+                <p className="p-3 text-center text-xs text-slate-400 border-t border-slate-100">
+                  상위 80건 표시 중 (검색 필터로 원하는 URL을 바로 찾을 수 있습니다. 전체 {filteredUrls.length}건)
+                </p>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* ==================== 3. ANALYTICS ==================== */}
+        {tab === 'analytics' && (
+          <div className="space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h1 className="text-2xl font-black text-slate-900">통계 · 전환 분석</h1>
+                <p className="text-sm text-slate-500">방문자 추이, 인기 지역, 앱 다운로드 클릭, 검색어 및 0건 검색어 리포트</p>
+              </div>
+              <div className="flex items-center gap-2">
+                {([7, 14, 30] as const).map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => setStatsRange(d)}
+                    className={`px-3 py-2 rounded-xl text-xs font-bold ${
+                      statsRange === d ? 'bg-slate-900 text-white' : 'bg-white border border-slate-200 text-slate-600'
+                    }`}
+                  >
+                    최근 {d}일
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={downloadCsv}
+                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold"
+                >
+                  CSV 다운로드 ↓
+                </button>
+              </div>
+            </div>
+
+            {/* Daily Bar Chart */}
+            <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+              <h2 className="font-bold text-slate-900 mb-4">일별 페이지뷰 추이 (총 {analytics.totalViews.toLocaleString('ko-KR')} PV)</h2>
+              <div className="h-52 flex items-end gap-1.5">
+                {analytics.slice.map((d) => {
+                  const h = Math.max(4, Math.round((d.pageViews / analytics.maxDailyPv) * 100));
+                  return (
+                    <div key={d.date} className="flex-1 flex flex-col items-center gap-1 group">
+                      <span className="text-[10px] font-bold text-sky-700">{d.pageViews || ''}</span>
+                      <div className="w-full bg-slate-100 rounded-t-lg overflow-hidden flex items-end h-40">
+                        <div className="w-full bg-gradient-to-t from-sky-600 to-teal-500 rounded-t-lg" style={{ height: `${h}%` }} />
+                      </div>
+                      <span className="text-[9px] text-slate-400">{d.date.slice(5)}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              {/* Top Regions */}
+              <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+                <h3 className="font-bold text-slate-900 mb-3">인기 지역 상세 페이지 TOP 10</h3>
+                {analytics.topRegions.length === 0 ? (
+                  <p className="text-xs text-slate-400 py-6 text-center">아직 수집된 조회 데이터가 없습니다.</p>
+                ) : (
+                  <div className="space-y-2">
+                    {analytics.topRegions.map((item, i) => (
+                      <div key={item.id} className="flex items-center justify-between text-xs p-2.5 rounded-lg bg-slate-50">
+                        <span className="font-semibold text-slate-800">
+                          <strong className="text-sky-700 mr-2">{i + 1}.</strong>
+                          {item.name}
+                        </span>
+                        <span className="text-slate-600">
+                          조회 <strong>{item.views}</strong> · 가맹점 클릭 <strong>{item.merchantClicks}</strong>
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* App Clicks */}
+              <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+                <h3 className="font-bold text-slate-900 mb-3">앱 다운로드 버튼 클릭 전환 TOP</h3>
+                {analytics.topApps.length === 0 ? (
+                  <p className="text-xs text-slate-400 py-6 text-center">아직 수집된 앱 클릭 데이터가 없습니다.</p>
+                ) : (
+                  <div className="space-y-2">
+                    {analytics.topApps.map((item, i) => (
+                      <div key={item.id} className="flex items-center justify-between text-xs p-2.5 rounded-lg bg-slate-50">
+                        <span className="font-semibold text-slate-800">
+                          <strong className="text-teal-700 mr-2">{i + 1}.</strong>
+                          {item.name}
+                        </span>
+                        <strong className="text-teal-700">{item.clicks} 클릭</strong>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Search Keywords */}
+              <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+                <h3 className="font-bold text-slate-900 mb-3">사이트 내 인기 검색어</h3>
+                {analytics.topSearches.length === 0 ? (
+                  <p className="text-xs text-slate-400 py-6 text-center">수집된 검색어가 없습니다.</p>
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    {analytics.topSearches.map(([kw, cnt]) => (
+                      <span key={kw} className="px-3 py-1.5 rounded-full bg-sky-50 text-sky-800 text-xs font-bold">
+                        {kw} ({cnt})
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Zero Result Searches */}
+              <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+                <h3 className="font-bold text-slate-900 mb-3">검색 결과 0건 키워드 (콘텐츠 보강 후보)</h3>
+                {analytics.topZeroSearches.length === 0 ? (
+                  <p className="text-xs text-slate-400 py-6 text-center">결과 없음 검색어가 없습니다.</p>
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    {analytics.topZeroSearches.map(([kw, cnt]) => (
+                      <span key={kw} className="px-3 py-1.5 rounded-full bg-rose-50 text-rose-700 text-xs font-bold">
+                        {kw} ({cnt})
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ==================== 4. REGIONS CMS ==================== */}
+        {tab === 'regions' && (
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h1 className="text-2xl font-black text-slate-900">지역사랑상품권 상세 정보 관리</h1>
+                <p className="text-sm text-slate-500">할인율, 구매한도, 예산상태, 가맹점 링크, SEO 메타를 개별 또는 일괄 편집합니다.</p>
+              </div>
+              <button
+                type="button"
+                onClick={openCreateRegion}
+                className="px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm"
+              >
+                + 새 상품권 추가
+              </button>
+            </div>
+
+            {/* Filter & Bulk Action Bar */}
+            <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+              <div className="flex flex-wrap gap-2">
+                <input
+                  type="text"
+                  value={regionQuery}
+                  onChange={(e) => setRegionQuery(e.target.value)}
+                  placeholder="지자체명, 상품권명 검색..."
+                  className="flex-1 min-w-[200px] px-3.5 py-2 rounded-xl border border-slate-200 text-xs"
+                />
+                <select
+                  value={regionSido}
+                  onChange={(e) => setRegionSido(e.target.value)}
+                  className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold"
+                >
+                  <option value="all">시·도 전체</option>
+                  {SIDO_LIST.map((s) => (
+                    <option key={s.code} value={s.code}>{s.name}</option>
+                  ))}
+                </select>
+                <select
+                  value={regionBudget}
+                  onChange={(e) => setRegionBudget(e.target.value)}
+                  className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold"
+                >
+                  <option value="all">예산상태 전체</option>
+                  <option value="active">정상 발행중</option>
+                  <option value="low">예산 마감임박</option>
+                  <option value="exhausted">당월 예산소진</option>
+                </select>
+              </div>
+
+              {selectedIds.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-slate-100 bg-sky-50/70 p-3 rounded-xl">
+                  <span className="text-xs font-extrabold text-sky-900">{selectedIds.length}개 선택됨 → 일괄 수정:</span>
+                  <input
+                    type="number"
+                    step="0.5"
+                    placeholder="할인율(%)"
+                    value={bulkDiscount}
+                    onChange={(e) => setBulkDiscount(e.target.value)}
+                    className="w-24 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
+                  />
+                  <input
+                    type="number"
+                    step="50000"
+                    placeholder="월한도(원)"
+                    value={bulkLimit}
+                    onChange={(e) => setBulkLimit(e.target.value)}
+                    className="w-28 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
+                  />
+                  <select
+                    value={bulkStatus}
+                    onChange={(e) => setBulkStatus(e.target.value)}
+                    className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
+                  >
+                    <option value="">예산상태 변경...</option>
+                    <option value="active">정상 발행중</option>
+                    <option value="low">예산 마감임박</option>
+                    <option value="exhausted">당월 예산소진</option>
+                  </select>
+                  <button
+                    type="button"
+                    onClick={handleBulkPatch}
+                    className="px-3.5 py-1.5 rounded-lg bg-sky-600 text-white text-xs font-bold"
+                  >
+                    일괄 적용
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="bg-slate-50 border-b border-slate-200 text-slate-500">
+                    <th className="p-3 w-10">
+                      <input
+                        type="checkbox"
+                        checked={selectedIds.length > 0 && selectedIds.length === filteredRegions.length}
+                        onChange={(e) =>
+                          setSelectedIds(e.target.checked ? filteredRegions.map((r) => r.id) : [])
+                        }
+                      />
+                    </th>
+                    <th className="p-3">지자체 / 상품권</th>
+                    <th className="p-3">혜택 / 한도</th>
+                    <th className="p-3">운영 앱</th>
+                    <th className="p-3">예산 상태</th>
+                    <th className="p-3">수정일</th>
+                    <th className="p-3 text-right">관리</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {filteredRegions.map((r) => {
+                    const app = data.apps.find((a) => a.id === r.appId);
+                    const statusMeta = getBudgetStatusMeta(r.benefit.budgetStatus);
+                    return (
+                      <tr key={r.id} className="hover:bg-slate-50">
+                        <td className="p-3">
+                          <input
+                            type="checkbox"
+                            checked={selectedIds.includes(r.id)}
+                            onChange={(e) =>
+                              setSelectedIds((prev) =>
+                                e.target.checked ? [...prev, r.id] : prev.filter((x) => x !== r.id)
+                              )
+                            }
+                          />
+                        </td>
+                        <td className="p-3">
+                          <strong className="text-slate-900 block">{r.name}</strong>
+                          <span className="text-slate-500">
+                            {r.sidoShort} {r.sigungu}
+                            {r.isHidden && <span className="ml-1 text-rose-600 font-bold">(숨김)</span>}
+                          </span>
+                        </td>
+                        <td className="p-3">
+                          <strong className="text-sky-700">{r.benefit.discountRate}%</strong> ({r.benefit.benefitType}) · 월{' '}
+                          {formatManwon(r.benefit.monthlyLimit)}
+                        </td>
+                        <td className="p-3 text-slate-600">{app?.shortName || r.appId}</td>
+                        <td className="p-3">
+                          <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold border ${statusMeta.className}`}>
+                            {statusMeta.label}
+                          </span>
+                        </td>
+                        <td className="p-3 text-slate-400">{r.updatedAt}</td>
+                        <td className="p-3 text-right space-x-1.5 whitespace-nowrap">
+                          <button
+                            type="button"
+                            onClick={() => setEditingRegion(JSON.parse(JSON.stringify(r)))}
+                            className="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-bold"
+                          >
+                            편집
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteRegion(r.id, r.name)}
+                            className="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-600 font-bold"
+                          >
+                            삭제
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {/* ==================== 5. APP MASTER CMS ==================== */}
+        {tab === 'apps' && (
+          <div className="space-y-5">
+            <div>
+              <h1 className="text-2xl font-black text-slate-900">앱 마스터 관리 ({data.apps.length}종)</h1>
+              <p className="text-sm text-slate-500">
+                앱의 다운로드 링크나 설치 가이드를 1회 수정하면 해당 앱을 사용하는 모든 지자체 상세 페이지에 자동 반영됩니다.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {data.apps.map((app) => {
+                const count = data.regions.filter((r) => r.appId === app.id).length;
+                return (
+                  <div key={app.id} className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between gap-4">
+                    <div>
+                      <div className="flex items-center justify-between mb-2">
+                        <span className="px-2.5 py-0.5 rounded-full bg-sky-50 text-sky-700 text-xs font-bold">
+                          연동 지자체 {count}곳
+                        </span>
+                        <span className="text-[11px] text-slate-400">{app.id}</span>
+                      </div>
+                      <h3 className="font-extrabold text-base text-slate-900">{app.name}</h3>
+                      <p className="text-xs text-slate-500 mt-1">{app.provider}</p>
+                      <p className="text-xs text-slate-600 mt-2 line-clamp-2">{app.description}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setEditingApp(JSON.parse(JSON.stringify(app)))}
+                      className="w-full py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold"
+                    >
+                      링크 · 설치 가이드 편집
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* ==================== 6. REPORTS & SETTINGS ==================== */}
+        {tab === 'settings' && (
+          <div className="space-y-6">
+            <h1 className="text-2xl font-black text-slate-900">제보함 및 사이트 전역 설정</h1>
+
+            {/* Reports List */}
+            <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+              <h2 className="font-bold text-slate-900">사용자 정보 수정 제보함 ({data.reports.length})</h2>
+              {data.reports.length === 0 ? (
+                <p className="text-xs text-slate-400 py-4">접수된 제보가 없습니다.</p>
+              ) : (
+                <div className="space-y-2">
+                  {data.reports.map((r) => (
+                    <div key={r.id} className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                      <div>
+                        <span className="font-bold text-slate-900">{r.regionName}</span>
+                        <span className="ml-2 px-2 py-0.5 rounded bg-slate-200 text-slate-700 font-semibold">{r.reportType}</span>
+                        <span className={`ml-2 px-2 py-0.5 rounded font-bold ${r.status === 'pending' ? 'bg-amber-100 text-amber-800' : r.status === 'approved' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-500'}`}>
+                          {r.status}
+                        </span>
+                        <p className="text-slate-600 mt-1">{r.message}</p>
+                        <p className="text-[11px] text-slate-400 mt-0.5">{r.createdAt.slice(0, 16).replace('T', ' ')}</p>
+                      </div>
+                      {r.status === 'pending' && (
+                        <div className="flex gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => handleReportAction(r.id, 'approved', true)}
+                            className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-bold"
+                          >
+                            승인·자동반영
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleReportAction(r.id, 'rejected', false)}
+                            className="px-3 py-1.5 rounded-lg bg-slate-200 text-slate-700 font-bold"
+                          >
+                            반려
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Site Settings Form */}
+            <form onSubmit={handleSaveSettings} className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-5">
+              <h2 className="font-bold text-slate-900">사이트 브랜드 · SEO · 연동 API 설정</h2>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">사이트명 (브랜드명)</label>
+                  <input
+                    type="text"
+                    value={settingsDraft.siteName}
+                    onChange={(e) => setSettingsDraft({ ...settingsDraft, siteName: e.target.value })}
+                    className="w-full px-3 py-2.5 rounded-xl border border-slate-200"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">대표 도메인 URL (Sitemap·IndexNow 기준)</label>
+                  <input
+                    type="url"
+                    value={settingsDraft.siteUrl}
+                    onChange={(e) => setSettingsDraft({ ...settingsDraft, siteUrl: e.target.value })}
+                    className="w-full px-3 py-2.5 rounded-xl border border-slate-200"
+                  />
+                </div>
+                <div className="md:col-span-2">
+                  <label className="block font-bold text-slate-700 mb-1">사이트 한줄 설명 (Meta Description)</label>
+                  <input
+                    type="text"
+                    value={settingsDraft.tagline}
+                    onChange={(e) => setSettingsDraft({ ...settingsDraft, tagline: e.target.value })}
+                    className="w-full px-3 py-2.5 rounded-xl border border-slate-200"
+                  />
+                </div>
+                <div className="md:col-span-2 flex items-center gap-3">
+                  <input
+                    id="annActive"
+                    type="checkbox"
+                    checked={settingsDraft.announcementActive}
+                    onChange={(e) => setSettingsDraft({ ...settingsDraft, announcementActive: e.target.checked })}
+                  />
+                  <label htmlFor="annActive" className="font-bold text-slate-700">상단 공지 배너 표시</label>
+                  <input
+                    type="text"
+                    value={settingsDraft.announcementBanner}
+                    onChange={(e) => setSettingsDraft({ ...settingsDraft, announcementBanner: e.target.value })}
+                    className="flex-1 px-3 py-2 rounded-xl border border-slate-200"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Google Search Console 인증 코드</label>
+                  <input
+                    type="text"
+                    value={settingsDraft.googleVerification}
+                    onChange={(e) => setSettingsDraft({ ...settingsDraft, googleVerification: e.target.value })}
+                    placeholder="google-site-verification content 값"
+                    className="w-full px-3 py-2.5 rounded-xl border border-slate-200"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">네이버 서치어드바이저 인증 코드</label>
+                  <input
+                    type="text"
+                    value={settingsDraft.naverVerification}
+                    onChange={(e) => setSettingsDraft({ ...settingsDraft, naverVerification: e.target.value })}
+                    placeholder="naver-site-verification content 값"
+                    className="w-full px-3 py-2.5 rounded-xl border border-slate-200"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">GA4 측정 ID</label>
+                  <input
+                    type="text"
+                    value={settingsDraft.ga4Id}
+                    onChange={(e) => setSettingsDraft({ ...settingsDraft, ga4Id: e.target.value })}
+                    placeholder="G-XXXXXXXXXX"
+                    className="w-full px-3 py-2.5 rounded-xl border border-slate-200"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Google AdSense 클라이언트 ID</label>
+                  <input
+                    type="text"
+                    value={settingsDraft.adsenseId}
+                    onChange={(e) => setSettingsDraft({ ...settingsDraft, adsenseId: e.target.value })}
+                    placeholder="ca-pub-XXXXXXXXXXXXXXXX"
+                    className="w-full px-3 py-2.5 rounded-xl border border-slate-200"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">IndexNow 키 (자동 검증 파일: /{settingsDraft.indexNowKey}.txt)</label>
+                  <input
+                    type="text"
+                    value={settingsDraft.indexNowKey}
+                    onChange={(e) => setSettingsDraft({ ...settingsDraft, indexNowKey: e.target.value })}
+                    className="w-full px-3 py-2.5 rounded-xl border border-slate-200"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">공공데이터포털(한국조폐공사 가맹점) API 키 (선택)</label>
+                  <input
+                    type="text"
+                    value={settingsDraft.publicDataApiKey}
+                    onChange={(e) => setSettingsDraft({ ...settingsDraft, publicDataApiKey: e.target.value })}
+                    placeholder="추후 가맹점 API 연동용"
+                    className="w-full px-3 py-2.5 rounded-xl border border-slate-200"
+                  />
+                </div>
+              </div>
+              <button type="submit" className="px-6 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-sm font-bold">
+                사이트 설정 저장
+              </button>
+            </form>
+
+            {/* Password Change */}
+            <form onSubmit={handleChangePassword} className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+              <h2 className="font-bold text-slate-900">관리자 계정 비밀번호 변경 (KV 저장)</h2>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">관리자 아이디</label>
+                  <input
+                    type="text"
+                    value={pwForm.username}
+                    onChange={(e) => setPwForm({ ...pwForm, username: e.target.value })}
+                    className="w-full px-3 py-2.5 rounded-xl border border-slate-200"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">새 비밀번호 (6자 이상)</label>
+                  <input
+                    type="password"
+                    required
+                    minLength={6}
+                    value={pwForm.newPassword}
+                    onChange={(e) => setPwForm({ ...pwForm, newPassword: e.target.value })}
+                    className="w-full px-3 py-2.5 rounded-xl border border-slate-200"
+                  />
+                </div>
+              </div>
+              <button type="submit" className="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">
+                비밀번호 변경
+              </button>
+            </form>
+          </div>
+        )}
+      </main>
+
+      {/* ==================== REGION EDIT MODAL ==================== */}
+      {editingRegion && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4 overflow-y-auto">
+          <form
+            onSubmit={handleSaveRegion}
+            className="bg-white rounded-3xl max-w-3xl w-full max-h-[90vh] overflow-y-auto p-6 space-y-5 shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h2 className="text-lg font-black text-slate-900">
+                {editingRegion.name || '새 상품권'} 상세 편집
+              </h2>
+              <button type="button" onClick={() => setEditingRegion(null)} className="text-slate-400 hover:text-slate-700 font-bold">
+                ✕
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div>
+                <label className="block font-bold text-slate-600 mb-1">슬러그 ID (URL: /gift/{editingRegion.id})</label>
+                <input
+                  type="text"
+                  required
+                  value={editingRegion.id}
+                  onChange={(e) => setEditingRegion({ ...editingRegion, id: e.target.value })}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-600 mb-1">시·도</label>
+                <select
+                  value={editingRegion.sidoCode}
+                  onChange={(e) => {
+                    const s = SIDO_LIST.find((x) => x.code === e.target.value);
+                    if (s) {
+                      setEditingRegion({
+                        ...editingRegion,
+                        sidoCode: s.code,
+                        sidoName: s.name,
+                        sidoShort: s.short,
+                      });
+                    }
+                  }}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200"
+                >
+                  {SIDO_LIST.map((s) => (
+                    <option key={s.code} value={s.code}>{s.name}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block font-bold text-slate-600 mb-1">기초자치단체명</label>
+                <input
+                  type="text"
+                  required
+                  value={editingRegion.sigungu}
+                  onChange={(e) => setEditingRegion({ ...editingRegion, sigungu: e.target.value })}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-600 mb-1">상품권 공식 명칭</label>
+                <input
+                  type="text"
+                  required
+                  value={editingRegion.name}
+                  onChange={(e) => setEditingRegion({ ...editingRegion, name: e.target.value })}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-600 mb-1">전용 운영 앱</label>
+                <select
+                  value={editingRegion.appId}
+                  onChange={(e) => setEditingRegion({ ...editingRegion, appId: e.target.value })}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200"
+                >
+                  {data.apps.map((a) => (
+                    <option key={a.id} value={a.id}>{a.name}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block font-bold text-slate-600 mb-1">공식 안내 URL</label>
+                <input
+                  type="url"
+                  value={editingRegion.officialUrl}
+                  onChange={(e) => setEditingRegion({ ...editingRegion, officialUrl: e.target.value })}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-600 mb-1">평시 할인율 (%)</label>
+                <input
+                  type="number"
+                  step="0.5"
+                  value={editingRegion.benefit.discountRate}
+                  onChange={(e) =>
+                    setEditingRegion({
+                      ...editingRegion,
+                      benefit: { ...editingRegion.benefit, discountRate: Number(e.target.value) },
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-600 mb-1">특별/명절 최대 할인율 (%)</label>
+                <input
+                  type="number"
+                  step="0.5"
+                  value={editingRegion.benefit.specialDiscountRate}
+                  onChange={(e) =>
+                    setEditingRegion({
+                      ...editingRegion,
+                      benefit: { ...editingRegion.benefit, specialDiscountRate: Number(e.target.value) },
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-600 mb-1">월 구매한도 (원)</label>
+                <input
+                  type="number"
+                  step="50000"
+                  value={editingRegion.benefit.monthlyLimit}
+                  onChange={(e) =>
+                    setEditingRegion({
+                      ...editingRegion,
+                      benefit: { ...editingRegion.benefit, monthlyLimit: Number(e.target.value) },
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-600 mb-1">예산 상태</label>
+                <select
+                  value={editingRegion.benefit.budgetStatus}
+                  onChange={(e) =>
+                    setEditingRegion({
+                      ...editingRegion,
+                      benefit: { ...editingRegion.benefit, budgetStatus: e.target.value as any },
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200"
+                >
+                  <option value="active">정상 발행중</option>
+                  <option value="low">예산 마감임박</option>
+                  <option value="exhausted">당월 예산소진</option>
+                </select>
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block font-bold text-slate-600 mb-1">발행 일정</label>
+                <input
+                  type="text"
+                  value={editingRegion.benefit.issueSchedule}
+                  onChange={(e) =>
+                    setEditingRegion({
+                      ...editingRegion,
+                      benefit: { ...editingRegion.benefit, issueSchedule: e.target.value },
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block font-bold text-slate-600 mb-1">공식 가맹점 조회 URL</label>
+                <input
+                  type="url"
+                  value={editingRegion.merchants.merchantSearchUrl}
+                  onChange={(e) =>
+                    setEditingRegion({
+                      ...editingRegion,
+                      merchants: { ...editingRegion.merchants, merchantSearchUrl: e.target.value },
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block font-bold text-slate-600 mb-1">SEO Meta Title</label>
+                <input
+                  type="text"
+                  value={editingRegion.seo.metaTitle}
+                  onChange={(e) =>
+                    setEditingRegion({
+                      ...editingRegion,
+                      seo: { ...editingRegion.seo, metaTitle: e.target.value },
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block font-bold text-slate-600 mb-1">SEO Meta Description</label>
+                <textarea
+                  rows={2}
+                  value={editingRegion.seo.metaDescription}
+                  onChange={(e) =>
+                    setEditingRegion({
+                      ...editingRegion,
+                      seo: { ...editingRegion.seo, metaDescription: e.target.value },
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200"
+                />
+              </div>
+              <div className="sm:col-span-2 flex flex-wrap gap-4 pt-2">
+                <label className="inline-flex items-center gap-1.5 font-semibold">
+                  <input
+                    type="checkbox"
+                    checked={editingRegion.benefit.isTravelHotspot}
+                    onChange={(e) =>
+                      setEditingRegion({
+                        ...editingRegion,
+                        benefit: { ...editingRegion.benefit, isTravelHotspot: e.target.checked },
+                      })
+                    }
+                  />
+                  여행지 추천
+                </label>
+                <label className="inline-flex items-center gap-1.5 font-semibold">
+                  <input
+                    type="checkbox"
+                    checked={editingRegion.benefit.populationDeclineBonus}
+                    onChange={(e) =>
+                      setEditingRegion({
+                        ...editingRegion,
+                        benefit: { ...editingRegion.benefit, populationDeclineBonus: e.target.checked },
+                      })
+                    }
+                  />
+                  인구감소 우대
+                </label>
+                <label className="inline-flex items-center gap-1.5 font-semibold text-rose-700">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(editingRegion.seo.noindex)}
+                    onChange={(e) =>
+                      setEditingRegion({
+                        ...editingRegion,
+                        seo: { ...editingRegion.seo, noindex: e.target.checked },
+                      })
+                    }
+                  />
+                  검색 색인 제외 (noindex)
+                </label>
+                <label className="inline-flex items-center gap-1.5 font-semibold text-rose-700">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(editingRegion.isHidden)}
+                    onChange={(e) => setEditingRegion({ ...editingRegion, isHidden: e.target.checked })}
+                  />
+                  사이트 비공개 숨김
+                </label>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setEditingRegion(null)}
+                className="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold"
+              >
+                취소
+              </button>
+              <button
+                type="submit"
+                className="px-5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold"
+              >
+                변경사항 저장
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* ==================== APP EDIT MODAL ==================== */}
+      {editingApp && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4 overflow-y-auto">
+          <form
+            onSubmit={handleSaveApp}
+            className="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 space-y-4 shadow-2xl text-xs"
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h2 className="text-lg font-black text-slate-900">{editingApp.name} 앱 마스터 편집</h2>
+              <button type="button" onClick={() => setEditingApp(null)} className="text-slate-400 font-bold">✕</button>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block font-bold text-slate-600 mb-1">앱 공식명</label>
+                <input
+                  type="text"
+                  value={editingApp.name}
+                  onChange={(e) => setEditingApp({ ...editingApp, name: e.target.value })}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-600 mb-1">운영기관</label>
+                <input
+                  type="text"
+                  value={editingApp.provider}
+                  onChange={(e) => setEditingApp({ ...editingApp, provider: e.target.value })}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block font-bold text-slate-600 mb-1">Google Play 다운로드 URL</label>
+                <input
+                  type="url"
+                  value={editingApp.androidUrl}
+                  onChange={(e) => setEditingApp({ ...editingApp, androidUrl: e.target.value })}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block font-bold text-slate-600 mb-1">Apple App Store 다운로드 URL</label>
+                <input
+                  type="url"
+                  value={editingApp.iosUrl}
+                  onChange={(e) => setEditingApp({ ...editingApp, iosUrl: e.target.value })}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block font-bold text-slate-600 mb-1">앱 설명</label>
+                <textarea
+                  rows={2}
+                  value={editingApp.description}
+                  onChange={(e) => setEditingApp({ ...editingApp, description: e.target.value })}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block font-bold text-slate-600 mb-1">가맹점 찾기 가이드 문구</label>
+                <input
+                  type="text"
+                  value={editingApp.merchantSearchGuide}
+                  onChange={(e) => setEditingApp({ ...editingApp, merchantSearchGuide: e.target.value })}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200"
+                />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+              <button type="button" onClick={() => setEditingApp(null)} className="px-4 py-2 rounded-xl bg-slate-100 font-bold">
+                취소
+              </button>
+              <button type="submit" className="px-5 py-2 rounded-xl bg-sky-600 text-white font-bold">
+                앱 정보 저장
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}

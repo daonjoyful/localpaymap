@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.astro/
+.wrangler/
+.env
+.env.local
+.dev.vars
+scripts/laiis-raw.json
+.local-kv-store.json
+*.log
+.DS_Store
