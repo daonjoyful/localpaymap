@@ -168,6 +168,23 @@ export interface VisitLogEntry {
   path: string;
   title: string;
   source: VisitSource;
+  device?: 'mobile' | 'desktop';
+  section?: string;
+  referrerUrl?: string;
+  query?: string;
+}
+
+export interface ArticleRevision {
+  savedAt: string;
+  title: string;
+  summary: string;
+  content: string;
+}
+
+export interface ExternalPublishLink {
+  channel: string;
+  url: string;
+  postedAt: string;
 }
 
 export interface ArticleItem {
@@ -182,6 +199,8 @@ export interface ArticleItem {
   publishedAt: string;
   updatedAt: string;
   isSeed?: boolean;
+  revisions?: ArticleRevision[];
+  externalLinks?: ExternalPublishLink[];
 }
 
 export interface NaverSearchRow {
@@ -219,6 +238,11 @@ export interface DailyStats {
   merchantClicks: Record<string, number>;
   calculatorUses: number;
   compareUses: number;
+  calendarDownloads?: number;
+  officialClicks?: number;
+  devices?: { mobile: number; desktop: number };
+  sections?: Record<string, number>;
+  sources?: Record<string, number>;
   searches: Record<string, number>;
   zeroSearches: Record<string, number>;
 }

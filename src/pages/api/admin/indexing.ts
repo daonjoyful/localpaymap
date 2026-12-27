@@ -3,6 +3,41 @@ import { verifyAdminSession } from '../../../lib/auth';
 import { getAllRegions, getSiteSettings, updateIndexRecords } from '../../../lib/store';
 import type { IndexRecord } from '../../../lib/types';
 
+async function submitDualIndexNow(baseUrl: string, key: string, urlList: string[]) {
+  const host = new URL(baseUrl).host;
+  const payload = JSON.stringify({
+    host,
+    key,
+    keyLocation: `${baseUrl}/${key}.txt`,
+    urlList: urlList.slice(0, 10000),
+  });
+  const endpoints: Array<[string, string]> = [
+    ['네이버 IndexNow', 'https://searchadvisor.naver.com/indexnow'],
+    ['Bing / IndexNow', 'https://api.indexnow.org/indexnow'],
+  ];
+
+  const engineResults = await Promise.all(
+    endpoints.map(async ([label, url]) => {
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 8000);
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json; charset=utf-8' },
+          body: payload,
+          signal: controller.signal,
+        });
+        clearTimeout(timer);
+        return { label, status: res.status, ok: res.status === 200 || res.status === 202 };
+      } catch (e: any) {
+        return { label, status: 0, ok: false, error: e?.message || '네트워크 오류' };
+      }
+    })
+  );
+
+  return engineResults;
+}
+
 export const POST: APIRoute = async ({ request, locals }) => {
   const env = locals.runtime?.env;
   const session = await verifyAdminSession(request, env);
@@ -21,41 +56,50 @@ export const POST: APIRoute = async ({ request, locals }) => {
       });
     }
 
-    // Action 2: Submit URLs to IndexNow (Naver, Bing, Yandex, etc.)
-    if (body.action === 'indexnow') {
+    // Action 2: Submit selected URLs OR full sitemap.xml URLs to Naver + Bing IndexNow simultaneously
+    if (body.action === 'indexnow' || body.action === 'indexnow_sitemap') {
       const settings = await getSiteSettings(env);
       const baseUrl = settings.siteUrl.replace(/\/$/, '');
-      const host = new URL(baseUrl).host;
-      const paths: string[] = Array.isArray(body.paths) && body.paths.length > 0 ? body.paths : ['/'];
-      const urlList = paths.map((p) => (p.startsWith('http') ? p : `${baseUrl}${p.startsWith('/') ? p : '/' + p}`));
 
-      let indexNowHttpStatus = 0;
-      let indexNowMessage = '';
-      try {
-        const res = await fetch('https://api.indexnow.org/indexnow', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json; charset=utf-8' },
-          body: JSON.stringify({
-            host,
-            key: settings.indexNowKey,
-            keyLocation: `${baseUrl}/${settings.indexNowKey}.txt`,
-            urlList: urlList.slice(0, 1000),
-          }),
+      let paths: string[] = [];
+      let urlList: string[] = [];
+
+      if (body.action === 'indexnow_sitemap') {
+        const reqUrl = new URL(request.url);
+        const fetchOrigin =
+          reqUrl.hostname === 'localhost' || reqUrl.hostname === '127.0.0.1' ? reqUrl.origin : baseUrl;
+        const smRes = await fetch(`${fetchOrigin}/sitemap.xml`);
+        if (!smRes.ok) {
+          return new Response(JSON.stringify({ ok: false, error: `사이트맵 조회 실패 (HTTP ${smRes.status})` }), {
+            status: 502,
+          });
+        }
+        const smXml = await smRes.text();
+        urlList = [...smXml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]).filter((u) => u.startsWith(baseUrl));
+        paths = urlList.map((u) => {
+          try {
+            return new URL(u).pathname;
+          } catch {
+            return '/';
+          }
         });
-        indexNowHttpStatus = res.status;
-        indexNowMessage = res.ok
-          ? `IndexNow 제출 성공 (HTTP ${res.status}, ${urlList.length}건)`
-          : `IndexNow 응답 HTTP ${res.status} (배포된 실제 도메인에서 키 파일 확인 필요)`;
-      } catch (e: any) {
-        indexNowMessage = `IndexNow 요청 실패: ${e?.message || '네트워크 오류'}`;
+      } else {
+        paths = Array.isArray(body.paths) && body.paths.length > 0 ? body.paths : ['/'];
+        urlList = paths.map((p) => (p.startsWith('http') ? p : `${baseUrl}${p.startsWith('/') ? p : '/' + p}`));
       }
+
+      const engineResults = await submitDualIndexNow(baseUrl, settings.indexNowKey, urlList);
+      const naverRes = engineResults[0];
+      const bingRes = engineResults[1];
+      const summaryParts = engineResults.map((r) => `${r.label}: HTTP ${r.status || 'ERR'}`);
+      const indexNowMessage = `${urlList.length}건 전송 완료 (${summaryParts.join(' · ')})`;
 
       const now = new Date().toISOString();
       const updates: Record<string, Partial<IndexRecord>> = {};
       for (const p of paths) {
         updates[p] = {
-          naverStatus: indexNowHttpStatus >= 200 && indexNowHttpStatus < 300 ? 'submitted' : 'unknown',
-          bingStatus: indexNowHttpStatus >= 200 && indexNowHttpStatus < 300 ? 'submitted' : 'unknown',
+          naverStatus: naverRes?.ok ? 'submitted' : 'unknown',
+          bingStatus: bingRes?.ok ? 'submitted' : 'unknown',
           lastSubmittedAt: now,
           note: indexNowMessage,
         };
@@ -63,7 +107,13 @@ export const POST: APIRoute = async ({ request, locals }) => {
       const records = await updateIndexRecords(env, updates);
 
       return new Response(
-        JSON.stringify({ ok: true, status: indexNowHttpStatus, message: indexNowMessage, records }),
+        JSON.stringify({
+          ok: engineResults.some((r) => r.ok),
+          submittedCount: urlList.length,
+          engineResults,
+          message: indexNowMessage,
+          records,
+        }),
         { headers: { 'Content-Type': 'application/json' } }
       );
     }

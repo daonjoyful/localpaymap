@@ -1,5 +1,12 @@
 import type { APIRoute } from 'astro';
-import { classifyReferrer, recordAnalyticsEvent, recordVisitLog, type TrackEventPayload } from '../../lib/store';
+import {
+  classifyReferrer,
+  classifySection,
+  extractReferrerQuery,
+  recordAnalyticsEvent,
+  recordVisitLog,
+  type TrackEventPayload,
+} from '../../lib/store';
 
 export const POST: APIRoute = async ({ request, locals }) => {
   try {
@@ -13,16 +20,36 @@ export const POST: APIRoute = async ({ request, locals }) => {
     }
     const env = locals.runtime?.env;
 
-    const tasks: Promise<void>[] = [recordAnalyticsEvent(env, body)];
+    const ua = request.headers.get('user-agent') || '';
+    const isMobile = /Android|iPhone|iPad|iPod|Mobile|Windows Phone|BlackBerry/i.test(ua);
+    const device: 'mobile' | 'desktop' = body.device || (isMobile ? 'mobile' : 'desktop');
+    const cleanPath = (body.path || '/').slice(0, 140);
+    const section = body.section || classifySection(cleanPath);
+    const isPageHit = body.type === 'pageview' || body.type === 'region_view';
 
-    if (body.type === 'pageview' || body.type === 'region_view') {
-      const host = new URL(request.url).host;
-      const source = classifyReferrer(body.referrer || '', host);
+    const host = new URL(request.url).host;
+    const rawRef = (body.referrer || '').trim();
+    const source = isPageHit ? classifyReferrer(rawRef, host) : undefined;
+    const externalRef = source && source !== 'internal' && source !== 'direct' ? rawRef.slice(0, 220) : '';
+    const refQuery = externalRef ? extractReferrerQuery(externalRef) : '';
+
+    const tasks: Promise<void>[] = [
+      recordAnalyticsEvent(env, {
+        ...body,
+        ...(isPageHit ? { device, section, source } : {}),
+      }),
+    ];
+
+    if (isPageHit && source) {
       tasks.push(
         recordVisitLog(env, {
-          path: (body.path || '/').slice(0, 140),
-          title: (body.title || body.path || '/').slice(0, 100),
+          path: cleanPath,
+          title: (body.title || cleanPath || '/').slice(0, 100),
           source,
+          device,
+          section,
+          ...(externalRef ? { referrerUrl: externalRef } : {}),
+          ...(refQuery ? { query: refQuery } : {}),
         })
       );
     }

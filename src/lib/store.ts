@@ -333,11 +333,49 @@ function emptyDailyStats(date: string): DailyStats {
 }
 
 export interface TrackEventPayload {
-  type: 'pageview' | 'region_view' | 'app_click' | 'merchant_click' | 'calculator' | 'compare' | 'search';
+  type:
+    | 'pageview'
+    | 'region_view'
+    | 'app_click'
+    | 'merchant_click'
+    | 'calculator'
+    | 'compare'
+    | 'calendar_download'
+    | 'official_click'
+    | 'search';
   regionId?: string;
   appId?: string;
   query?: string;
   resultCount?: number;
+  device?: 'mobile' | 'desktop';
+  section?: string;
+  source?: VisitSource;
+}
+
+export function classifySection(path: string): string {
+  const p = (path || '/').toLowerCase();
+  if (p === '/' || p === '') return 'home';
+  if (/^\/gift\/[^/]+\/merchants/.test(p)) return 'merchants';
+  if (p.startsWith('/gift/')) return 'gift';
+  if (p.startsWith('/regions')) return 'regions';
+  if (p.startsWith('/apps')) return 'apps';
+  if (p.startsWith('/calendar')) return 'calendar';
+  if (p.startsWith('/calculator')) return 'calculator';
+  if (p.startsWith('/compare')) return 'compare';
+  if (p.startsWith('/articles')) return 'articles';
+  if (p.startsWith('/guide') || p.startsWith('/travel')) return 'guide';
+  return 'other';
+}
+
+export function extractReferrerQuery(referrer: string): string {
+  if (!referrer) return '';
+  try {
+    const u = new URL(referrer);
+    const q = u.searchParams.get('query') || u.searchParams.get('q') || u.searchParams.get('p') || '';
+    return q.trim().slice(0, 80);
+  } catch {
+    return '';
+  }
 }
 
 export async function recordAnalyticsEvent(env: any, event: TrackEventPayload): Promise<void> {
@@ -345,15 +383,32 @@ export async function recordAnalyticsEvent(env: any, event: TrackEventPayload): 
   const statsKey = `stats:daily:${today}`;
   const stats = await kvGetJson<DailyStats>(env, statsKey, emptyDailyStats(today));
 
+  const recordVisitDimensions = () => {
+    if (event.device) {
+      stats.devices = stats.devices || { mobile: 0, desktop: 0 };
+      stats.devices[event.device] = (stats.devices[event.device] || 0) + 1;
+    }
+    if (event.section) {
+      stats.sections = stats.sections || {};
+      stats.sections[event.section] = (stats.sections[event.section] || 0) + 1;
+    }
+    if (event.source) {
+      stats.sources = stats.sources || {};
+      stats.sources[event.source] = (stats.sources[event.source] || 0) + 1;
+    }
+  };
+
   switch (event.type) {
     case 'pageview':
       stats.pageViews += 1;
+      recordVisitDimensions();
       break;
     case 'region_view':
       stats.pageViews += 1;
       if (event.regionId) {
         stats.regionViews[event.regionId] = (stats.regionViews[event.regionId] || 0) + 1;
       }
+      recordVisitDimensions();
       break;
     case 'app_click':
       if (event.appId) {
@@ -370,6 +425,12 @@ export async function recordAnalyticsEvent(env: any, event: TrackEventPayload): 
       break;
     case 'compare':
       stats.compareUses += 1;
+      break;
+    case 'calendar_download':
+      stats.calendarDownloads = (stats.calendarDownloads || 0) + 1;
+      break;
+    case 'official_click':
+      stats.officialClicks = (stats.officialClicks || 0) + 1;
       break;
     case 'search': {
       const q = (event.query || '').trim().slice(0, 40);
@@ -578,7 +639,15 @@ export function classifyReferrer(referrer: string, ownHost: string): VisitSource
 
 export async function recordVisitLog(
   env: any,
-  entry: { path: string; title: string; source: VisitSource }
+  entry: {
+    path: string;
+    title: string;
+    source: VisitSource;
+    device?: 'mobile' | 'desktop';
+    section?: string;
+    referrerUrl?: string;
+    query?: string;
+  }
 ): Promise<void> {
   const list = await kvGetJson<VisitLogEntry[]>(env, KEYS.VISIT_LOGS, []);
   const item: VisitLogEntry = {
@@ -587,9 +656,13 @@ export async function recordVisitLog(
     path: entry.path,
     title: entry.title,
     source: entry.source,
+    ...(entry.device ? { device: entry.device } : {}),
+    ...(entry.section ? { section: entry.section } : {}),
+    ...(entry.referrerUrl ? { referrerUrl: entry.referrerUrl.slice(0, 220) } : {}),
+    ...(entry.query ? { query: entry.query.slice(0, 80) } : {}),
   };
   list.unshift(item);
-  await kvPutJson(env, KEYS.VISIT_LOGS, list.slice(0, 200));
+  await kvPutJson(env, KEYS.VISIT_LOGS, list.slice(0, 300));
 }
 
 export async function getVisitLogs(env?: any): Promise<VisitLogEntry[]> {
@@ -790,6 +863,31 @@ export async function upsertArticle(env: any, article: ArticleItem): Promise<Art
   };
   payload.deleted = (payload.deleted || []).filter((id) => id !== stamped.id);
   const isSeed = DEFAULT_ARTICLES.some((s) => s.id === stamped.id);
+  const existing = isSeed
+    ? payload.updates[stamped.id] || DEFAULT_ARTICLES.find((s) => s.id === stamped.id)
+    : (payload.custom || []).find((c) => c.id === stamped.id);
+
+  const prevRevisions = Array.isArray(existing?.revisions) ? existing.revisions : [];
+  let nextRevisions = Array.isArray(article.revisions) ? article.revisions : prevRevisions;
+  if (
+    existing &&
+    (existing.title !== stamped.title || existing.content !== stamped.content || existing.summary !== stamped.summary)
+  ) {
+    nextRevisions = [
+      {
+        savedAt: new Date().toISOString(),
+        title: existing.title,
+        summary: existing.summary,
+        content: existing.content,
+      },
+      ...prevRevisions,
+    ].slice(0, 5);
+  }
+  stamped.revisions = nextRevisions;
+  stamped.externalLinks = Array.isArray(article.externalLinks)
+    ? article.externalLinks
+    : existing?.externalLinks || [];
+
   if (isSeed) {
     payload.updates[stamped.id] = stamped;
   } else {

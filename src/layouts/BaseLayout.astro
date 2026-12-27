@@ -50,6 +50,7 @@ const navLinks = [
     <meta name="description" content={description} />
     <meta name="keywords" content={keywords} />
     <link rel="canonical" href={canonicalUrl} />
+    <link rel="alternate" type="application/rss+xml" title={`${settings.siteName} RSS`} href="/rss.xml" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     {noindex && <meta name="robots" content="noindex, nofollow" />}
 
@@ -228,6 +229,7 @@ const navLinks = [
             <li><a href="/privacy" class="hover:text-white transition">개인정보처리방침</a></li>
             <li><a href="https://www.laiis.go.kr/lips/mlo/lcl/localGiftList.do" target="_blank" rel="noopener noreferrer" class="hover:text-white transition">행정안전부 내고장알리미 ↗</a></li>
             <li><a href="/sitemap.xml" class="hover:text-white transition">사이트맵 (Sitemap XML)</a></li>
+            <li><a href="/rss.xml" class="hover:text-white transition">RSS 피드 (/rss.xml)</a></li>
             {settings.contactEmail && <li class="text-xs text-slate-500 pt-1">문의: {settings.contactEmail}</li>}
           </ul>
         </div>
@@ -276,6 +278,20 @@ const navLinks = [
             });
           } catch (e) {}
         };
+
+        // Track key outbound CTA clicks (official site, map merchant search, .ics calendar download)
+        document.addEventListener('click', function (ev) {
+          const el = ev.target && ev.target.closest ? ev.target.closest('a,button') : null;
+          if (!el) return;
+          const href = el.getAttribute('href') || '';
+          if (href.startsWith('data:text/calendar') || (el.getAttribute('download') || '').endsWith('.ics')) {
+            window.__trackEvent({ type: 'calendar_download' });
+          } else if (/^https?:\/\//.test(href) && !href.includes(window.location.host)) {
+            if (!href.includes('play.google.com') && !href.includes('apps.apple.com')) {
+              window.__trackEvent({ type: 'official_click' });
+            }
+          }
+        });
       })();
     </script>
   </body>

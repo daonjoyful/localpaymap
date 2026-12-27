@@ -4,7 +4,11 @@ import { getAdminAuthConfig } from '../../../lib/store';
 
 export const POST: APIRoute = async ({ request, locals }) => {
   try {
-    const { username, password } = (await request.json()) as { username?: string; password?: string };
+    const { username, password, remember } = (await request.json()) as {
+      username?: string;
+      password?: string;
+      remember?: boolean;
+    };
     const env = locals.runtime?.env;
     const kvAuth = await getAdminAuthConfig(env);
     const valid = await verifyAdminCredentials(username || '', password || '', env, kvAuth);
@@ -17,7 +21,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
     }
 
     const isHttps = request.url.startsWith('https://');
-    const cookie = await createSessionCookie(username || 'admin', env, isHttps);
+    const cookie = await createSessionCookie(username || 'admin', env, isHttps, Boolean(remember));
     return new Response(JSON.stringify({ ok: true }), {
       headers: {
         'Content-Type': 'application/json',

@@ -53,13 +53,19 @@ export async function verifyAdminCredentials(
   return password === expected.password;
 }
 
-export async function createSessionCookie(username: string, env?: any, isHttps = true): Promise<string> {
-  const exp = Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS;
+export async function createSessionCookie(
+  username: string,
+  env?: any,
+  isHttps = true,
+  remember = false
+): Promise<string> {
+  const ttl = remember ? 60 * 60 * 24 * 30 : SESSION_TTL_SECONDS;
+  const exp = Math.floor(Date.now() / 1000) + ttl;
   const payload = btoa(JSON.stringify({ u: username, exp }));
   const sig = await hmacSign(payload, getSecret(env));
   const token = `${payload}.${sig}`;
   const secureFlag = isHttps ? 'Secure; ' : '';
-  return `${COOKIE_NAME}=${token}; Path=/; HttpOnly; SameSite=Lax; ${secureFlag}Max-Age=${SESSION_TTL_SECONDS}`;
+  return `${COOKIE_NAME}=${token}; Path=/; HttpOnly; SameSite=Lax; ${secureFlag}Max-Age=${ttl}`;
 }
 
 export function clearSessionCookie(): string {

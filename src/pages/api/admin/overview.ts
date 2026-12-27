@@ -27,7 +27,7 @@ export const GET: APIRoute = async ({ request, locals }) => {
       getAllRegions(env, true),
       getAllApps(env),
       getIndexRecords(env),
-      getRecentStats(env, 30),
+      getRecentStats(env, 90),
       getReports(env),
       getMonthlyNotices(env),
       getVisitLogs(env),

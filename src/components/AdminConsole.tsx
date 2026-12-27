@@ -14,17 +14,44 @@ import type {
   VisitSource,
 } from '../lib/types';
 import { SIDO_LIST, formatManwon, getBudgetStatusMeta } from '../lib/format';
+import SeoAuditPanel from './admin/SeoAuditPanel';
+import DataQualityPanel from './admin/DataQualityPanel';
 
 type TabKey =
   | 'dashboard'
+  | 'analytics'
   | 'visits'
+  | 'seo'
+  | 'indexing'
   | 'articles'
   | 'notices'
-  | 'indexing'
-  | 'analytics'
   | 'regions'
   | 'apps'
   | 'settings';
+
+const SECTION_LABELS: Record<string, string> = {
+  home: '메인 홈',
+  gift: '상품권 상세',
+  merchants: '가맹점·사용처',
+  regions: '전국·시도 목록',
+  apps: '앱 설치·다운로드',
+  calendar: '월초 캘린더',
+  calculator: '절약 계산기',
+  compare: '혜택 랭킹·비교',
+  articles: '가이드 글',
+  guide: '이용 가이드·여행',
+  other: '기타',
+};
+
+const EXTERNAL_CONSOLES = [
+  { label: 'Google Search Console', href: 'https://search.google.com/search-console', badge: '구글 색인' },
+  { label: '네이버 서치어드바이저', href: 'https://searchadvisor.naver.com/console/board', badge: '네이버 색인' },
+  { label: '네이버 애널리틱스', href: 'https://analytics.naver.com/', badge: '실시간 통계' },
+  { label: 'Bing 웹마스터', href: 'https://www.bing.com/webmasters', badge: 'Bing/AI' },
+  { label: 'Google AdSense', href: 'https://www.google.com/adsense/', badge: '수익화' },
+  { label: 'Cloudflare Pages', href: 'https://dash.cloudflare.com/', badge: '배포·KV' },
+  { label: 'GitHub 저장소', href: 'https://github.com/daonjoyful/localpaymap', badge: '소스코드' },
+];
 
 const SOURCE_LABELS: Record<VisitSource, { label: string; color: string }> = {
   'naver-search': { label: '네이버 검색', color: 'bg-emerald-100 text-emerald-800' },
@@ -98,7 +125,7 @@ export default function AdminConsole() {
   const [busyIndexing, setBusyIndexing] = useState(false);
 
   // Analytics state
-  const [statsRange, setStatsRange] = useState<7 | 14 | 30>(14);
+  const [statsRange, setStatsRange] = useState<1 | 7 | 14 | 30 | 60 | 90>(14);
 
   // Settings state
   const [settingsDraft, setSettingsDraft] = useState<SiteSettings | null>(null);
@@ -106,8 +133,17 @@ export default function AdminConsole() {
 
   // Individual Visit Logs filter
   const [visitSourceFilter, setVisitSourceFilter] = useState<string>('all');
+  const [visitDeviceFilter, setVisitDeviceFilter] = useState<'all' | 'mobile' | 'desktop'>('all');
+
+  // IndexNow dual-engine result display
+  const [lastIndexNowEngines, setLastIndexNowEngines] = useState<
+    Array<{ label: string; status: number; ok: boolean; error?: string }>
+  >([]);
 
   // Article CMS state
+  const [articleEditorMode, setArticleEditorMode] = useState<'write' | 'preview'>('write');
+  const [extChannelInput, setExtChannelInput] = useState('네이버 블로그');
+  const [extUrlInput, setExtUrlInput] = useState('');
   const emptyArticle = (): ArticleItem => ({
     id: '',
     slug: '',
@@ -119,6 +155,8 @@ export default function AdminConsole() {
     status: 'draft',
     publishedAt: new Date().toISOString().slice(0, 10),
     updatedAt: new Date().toISOString().slice(0, 10),
+    revisions: [],
+    externalLinks: [],
   });
   const [articleDraft, setArticleDraft] = useState<ArticleItem>(emptyArticle);
 
@@ -170,16 +208,32 @@ export default function AdminConsole() {
     let totalMerchantClicks = 0;
     let totalCalc = 0;
     let totalCompare = 0;
+    let totalCalendarDownloads = 0;
+    let totalOfficialClicks = 0;
+    let mobileViews = 0;
+    let desktopViews = 0;
     const regionViews: Record<string, number> = {};
     const appClicks: Record<string, number> = {};
     const merchantClicks: Record<string, number> = {};
     const searches: Record<string, number> = {};
     const zeroSearches: Record<string, number> = {};
+    const sections: Record<string, number> = {};
+    const sources: Record<string, number> = {};
 
     for (const d of slice) {
       totalViews += d.pageViews || 0;
       totalCalc += d.calculatorUses || 0;
       totalCompare += d.compareUses || 0;
+      totalCalendarDownloads += d.calendarDownloads || 0;
+      totalOfficialClicks += d.officialClicks || 0;
+      mobileViews += d.devices?.mobile || 0;
+      desktopViews += d.devices?.desktop || 0;
+      for (const [k, v] of Object.entries(d.sections || {})) {
+        sections[k] = (sections[k] || 0) + v;
+      }
+      for (const [k, v] of Object.entries(d.sources || {})) {
+        sources[k] = (sources[k] || 0) + v;
+      }
       for (const [k, v] of Object.entries(d.regionViews || {})) {
         regionViews[k] = (regionViews[k] || 0) + v;
       }
@@ -198,6 +252,19 @@ export default function AdminConsole() {
         zeroSearches[k] = (zeroSearches[k] || 0) + v;
       }
     }
+
+    const topSections = Object.entries(sections)
+      .sort((a, b) => b[1] - a[1])
+      .map(([key, count]) => ({ key, label: SECTION_LABELS[key] || key, count }));
+
+    const topSources = Object.entries(sources)
+      .sort((a, b) => b[1] - a[1])
+      .map(([key, count]) => ({
+        key: key as VisitSource,
+        label: SOURCE_LABELS[key as VisitSource]?.label || key,
+        color: SOURCE_LABELS[key as VisitSource]?.color || 'bg-slate-100 text-slate-600',
+        count,
+      }));
 
     const topRegions = Object.entries(regionViews)
       .sort((a, b) => b[1] - a[1])
@@ -232,6 +299,12 @@ export default function AdminConsole() {
       totalMerchantClicks,
       totalCalc,
       totalCompare,
+      totalCalendarDownloads,
+      totalOfficialClicks,
+      mobileViews,
+      desktopViews,
+      topSections,
+      topSources,
       topRegions,
       topApps,
       topSearches,
@@ -429,8 +502,33 @@ export default function AdminConsole() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'indexnow', paths }),
       });
-      const json = (await res.json()) as { message?: string };
+      const json = (await res.json()) as {
+        message?: string;
+        engineResults?: Array<{ label: string; status: number; ok: boolean; error?: string }>;
+      };
+      if (json.engineResults) setLastIndexNowEngines(json.engineResults);
       notify(json.message || 'IndexNow 제출 완료', res.ok ? 'ok' : 'err');
+      await fetchOverview();
+    } finally {
+      setBusyIndexing(false);
+    }
+  };
+
+  const handleIndexNowSitemap = async () => {
+    setBusyIndexing(true);
+    try {
+      const res = await fetch('/api/admin/indexing', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'indexnow_sitemap' }),
+      });
+      const json = (await res.json()) as {
+        message?: string;
+        error?: string;
+        engineResults?: Array<{ label: string; status: number; ok: boolean; error?: string }>;
+      };
+      if (json.engineResults) setLastIndexNowEngines(json.engineResults);
+      notify(json.message || json.error || '전체 사이트맵 IndexNow 제출 완료', res.ok ? 'ok' : 'err');
       await fetchOverview();
     } finally {
       setBusyIndexing(false);
@@ -772,9 +870,10 @@ export default function AdminConsole() {
     { key: 'dashboard', label: '대시보드' },
     { key: 'analytics', label: '방문 통계 · CTR 분석' },
     { key: 'visits', label: '개별 유입 기록', badge: live30m.total || undefined },
+    { key: 'seo', label: 'SEO · 라이브 진단' },
+    { key: 'indexing', label: '색인 · IndexNow 관리' },
     { key: 'articles', label: '새 글 작성 · 관리', badge: data.articles?.length || 0 },
     { key: 'notices', label: '월초 공지 · 발행 소식', badge: data.monthlyNotices?.length || 0 },
-    { key: 'indexing', label: '색인 · SEO 관리' },
     { key: 'regions', label: '상품권 상세 관리', badge: data.regions.length },
     { key: 'apps', label: '앱 마스터 관리', badge: data.apps.length },
     { key: 'settings', label: '제보함 · 사이트 설정', badge: pendingReports.length || undefined },
@@ -860,13 +959,58 @@ export default function AdminConsole() {
                 <h1 className="text-2xl font-black text-slate-900">통합 운영 대시보드</h1>
                 <p className="text-sm text-slate-500">전국 지역사랑상품권 데이터, 검색 색인, 트래픽 및 전환 현황 요약</p>
               </div>
-              <button
-                type="button"
-                onClick={fetchOverview}
-                className="px-4 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-xs font-bold text-slate-700"
-              >
-                새로고침 ↻
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setTab('seo')}
+                  className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-xs font-bold text-white shadow-sm"
+                >
+                  ⚡ 실시간 SEO 점검
+                </button>
+                <button
+                  type="button"
+                  onClick={fetchOverview}
+                  className="px-4 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-xs font-bold text-slate-700"
+                >
+                  새로고침 ↻
+                </button>
+              </div>
+            </div>
+
+            {/* External Consoles Quick Bar + Core Integration Health */}
+            <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-extrabold text-slate-800">외부 운영 콘솔 원클릭 바로가기</span>
+                <div className="flex flex-wrap gap-1.5 text-[11px] font-bold">
+                  <span className={`px-2 py-0.5 rounded-full ${data.kvStatus.connected ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>
+                    KV {data.kvStatus.connected ? '연결' : '메모리'}
+                  </span>
+                  <span className={`px-2 py-0.5 rounded-full ${data.settings.adsenseId ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-500'}`}>
+                    AdSense {data.settings.adsenseId ? 'ON' : 'OFF'}
+                  </span>
+                  <span className={`px-2 py-0.5 rounded-full ${data.settings.naverAnalyticsId ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-500'}`}>
+                    네이버WCS {data.settings.naverAnalyticsId ? 'ON' : 'OFF'}
+                  </span>
+                  <span className={`px-2 py-0.5 rounded-full ${data.settings.googleVerification && data.settings.naverVerification ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>
+                    구글·네이버 인증
+                  </span>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {EXTERNAL_CONSOLES.map((c) => (
+                  <a
+                    key={c.label}
+                    href={c.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-50 hover:bg-sky-50 border border-slate-200 hover:border-sky-200 text-xs font-bold text-slate-700 hover:text-sky-700 transition"
+                  >
+                    <span>{c.label}</span>
+                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-white text-slate-500 border border-slate-200">{c.badge}</span>
+                    <span className="text-slate-400">↗</span>
+                  </a>
+                ))}
+              </div>
             </div>
 
             {/* KPI Cards */}
@@ -893,7 +1037,7 @@ export default function AdminConsole() {
                   {(analytics.totalAppClicks + analytics.totalMerchantClicks).toLocaleString('ko-KR')}
                 </strong>
                 <span className="text-xs text-slate-500">
-                  앱 {analytics.totalAppClicks} · 가맹점 {analytics.totalMerchantClicks}
+                  앱 {analytics.totalAppClicks} · 가맹점 {analytics.totalMerchantClicks} · 캘린더 {analytics.totalCalendarDownloads} · 공식 {analytics.totalOfficialClicks}
                 </span>
               </div>
               <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
@@ -975,26 +1119,53 @@ export default function AdminConsole() {
                 )}
               </div>
             </div>
+            {/* Data Quality Audit Panel */}
+            <DataQualityPanel
+              regions={data.regions}
+              apps={data.apps}
+              onGoRegions={(opts) => {
+                if (opts?.sido) setRegionSido(opts.sido);
+                if (opts?.budget) setRegionBudget(opts.budget);
+                setTab('regions');
+              }}
+            />
           </div>
         )}
+
+        {/* ==================== SEO & LIVE ENDPOINT AUDIT ==================== */}
+        {tab === 'seo' && <SeoAuditPanel settings={data.settings} onNotify={notify} />}
 
         {/* ==================== INDIVIDUAL VISIT LOGS ==================== */}
         {tab === 'visits' && (
           <div className="space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h1 className="text-2xl font-black text-slate-900">개별 유입 기록 (최근 200건)</h1>
+                <h1 className="text-2xl font-black text-slate-900">개별 유입 기록 (최근 300건)</h1>
                 <p className="text-sm text-slate-500">
-                  네이버 검색 · 구글 · 다음 · 빙 및 AI 검색(ChatGPT·Gemini·Claude·Perplexity) 유입 출처를 실시간 분류합니다.
+                  네이버 검색 · 구글 · 다음 · 빙 및 AI 검색(ChatGPT·Gemini·Claude·Perplexity) 출처, 기기(모바일/PC), 실제 외부 레퍼러 URL과 유입 검색어를 실시간 분류합니다.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={fetchOverview}
-                className="px-4 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700"
-              >
-                새로고침 ↻
-              </button>
+              <div className="flex items-center gap-2">
+                {(['all', 'mobile', 'desktop'] as const).map((dev) => (
+                  <button
+                    key={dev}
+                    type="button"
+                    onClick={() => setVisitDeviceFilter(dev)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold ${
+                      visitDeviceFilter === dev ? 'bg-slate-900 text-white' : 'bg-white border border-slate-200 text-slate-600'
+                    }`}
+                  >
+                    {dev === 'all' ? '전체 기기' : dev === 'mobile' ? '📱 모바일' : '💻 PC'}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={fetchOverview}
+                  className="px-4 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700"
+                >
+                  새로고침 ↻
+                </button>
+              </div>
             </div>
 
             {/* Source Filter Chips */}
@@ -1023,12 +1194,20 @@ export default function AdminConsole() {
             </div>
 
             <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-              {(data.visitLogs || []).filter((v) => visitSourceFilter === 'all' || v.source === visitSourceFilter).length === 0 ? (
-                <p className="p-10 text-center text-sm text-slate-400">해당 출처의 유입 기록이 아직 없습니다.</p>
+              {(data.visitLogs || []).filter(
+                (v) =>
+                  (visitSourceFilter === 'all' || v.source === visitSourceFilter) &&
+                  (visitDeviceFilter === 'all' || v.device === visitDeviceFilter)
+              ).length === 0 ? (
+                <p className="p-10 text-center text-sm text-slate-400">해당 조건의 유입 기록이 아직 없습니다.</p>
               ) : (
                 <div className="divide-y divide-slate-100">
                   {(data.visitLogs || [])
-                    .filter((v) => visitSourceFilter === 'all' || v.source === visitSourceFilter)
+                    .filter(
+                      (v) =>
+                        (visitSourceFilter === 'all' || v.source === visitSourceFilter) &&
+                        (visitDeviceFilter === 'all' || v.device === visitDeviceFilter)
+                    )
                     .map((v) => {
                       const meta = SOURCE_LABELS[v.source] || SOURCE_LABELS.other;
                       const kst = new Date(new Date(v.ts).getTime() + 9 * 60 * 60 * 1000)
@@ -1037,13 +1216,40 @@ export default function AdminConsole() {
                         .replace('T', ' ');
                       return (
                         <div key={v.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 hover:bg-slate-50 text-xs">
-                          <div className="min-w-0">
-                            <strong className="text-slate-900 text-sm block truncate">{v.title}</strong>
-                            <a href={v.path} target="_blank" className="text-sky-700 hover:underline">
+                          <div className="min-w-0 space-y-0.5">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <strong className="text-slate-900 text-sm truncate">{v.title}</strong>
+                              {v.section && (
+                                <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-bold">
+                                  {SECTION_LABELS[v.section] || v.section}
+                                </span>
+                              )}
+                              {v.query && (
+                                <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-bold">
+                                  검색어: {v.query}
+                                </span>
+                              )}
+                            </div>
+                            <a href={v.path} target="_blank" className="text-sky-700 hover:underline block truncate">
                               {v.path}
                             </a>
+                            {v.referrerUrl && (
+                              <a
+                                href={v.referrerUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-[11px] text-slate-400 hover:text-slate-700 block truncate"
+                              >
+                                유입 링크: {v.referrerUrl}
+                              </a>
+                            )}
                           </div>
-                          <div className="flex items-center gap-2 shrink-0">
+                          <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
+                            {v.device && (
+                              <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-bold text-[10px]">
+                                {v.device === 'mobile' ? '📱 모바일' : '💻 PC'}
+                              </span>
+                            )}
                             <span className={`px-2.5 py-1 rounded-full font-bold text-[11px] ${meta.color}`}>
                               {meta.label}
                             </span>
@@ -1112,7 +1318,18 @@ export default function AdminConsole() {
                   </select>
                 </div>
                 <div className="sm:col-span-3">
-                  <label className="block font-bold text-slate-600 mb-1">제목 (SEO 검색 제목)</label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="font-bold text-slate-600">제목 (SEO 검색 제목)</label>
+                    <span
+                      className={`text-[11px] font-bold ${
+                        articleDraft.title.length >= 20 && articleDraft.title.length <= 55
+                          ? 'text-emerald-700'
+                          : 'text-amber-600'
+                      }`}
+                    >
+                      {articleDraft.title.length}자 (권장 20~55자)
+                    </span>
+                  </div>
                   <input
                     type="text"
                     placeholder="예: 2027년 1월 설 명절 지역사랑상품권 15% 특별할인 지역 총정리"
@@ -1122,7 +1339,18 @@ export default function AdminConsole() {
                   />
                 </div>
                 <div className="sm:col-span-3">
-                  <label className="block font-bold text-slate-600 mb-1">요약 (Meta Description)</label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="font-bold text-slate-600">요약 (Meta Description)</label>
+                    <span
+                      className={`text-[11px] font-bold ${
+                        articleDraft.summary.length >= 50 && articleDraft.summary.length <= 150
+                          ? 'text-emerald-700'
+                          : 'text-amber-600'
+                      }`}
+                    >
+                      {articleDraft.summary.length}자 (권장 50~150자)
+                    </span>
+                  </div>
                   <input
                     type="text"
                     placeholder="검색 결과에 표시될 1~2문장 핵심 요약"
@@ -1131,18 +1359,183 @@ export default function AdminConsole() {
                     className="w-full px-3 py-2 rounded-lg border border-slate-200"
                   />
                 </div>
-                <div className="sm:col-span-3">
-                  <label className="block font-bold text-slate-600 mb-1">
-                    본문 (문단 사이 빈 줄 1개, 소제목은 줄 앞에 <code>## </code> 입력)
-                  </label>
-                  <textarea
-                    rows={8}
-                    placeholder={'## 첫 번째 소제목\n본문 내용을 입력하세요.\n\n## 두 번째 소제목\n추가 내용을 입력하세요.'}
-                    value={articleDraft.content}
-                    onChange={(e) => setArticleDraft({ ...articleDraft, content: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-200 font-mono text-xs"
-                  />
+
+                {/* Live Google/Naver SERP Preview */}
+                <div className="sm:col-span-3 rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-1">
+                  <span className="text-[10px] font-bold text-slate-400 uppercase">검색결과(SERP) 실시간 미리보기</span>
+                  <div className="text-[11px] text-emerald-700 font-mono">
+                    {data.settings.siteUrl.replace(/\/$/, '')}/articles/{articleDraft.slug || 'slug-preview'}
+                  </div>
+                  <div className="text-sm font-bold text-blue-700">
+                    {articleDraft.title || '여기에 SEO 제목이 표시됩니다'} | {data.settings.siteName}
+                  </div>
+                  <p className="text-xs text-slate-600 line-clamp-2">
+                    {articleDraft.summary || '검색 결과 하단에 노출될 요약 설명(Meta Description)을 입력해 보세요.'}
+                  </p>
                 </div>
+
+                <div className="sm:col-span-3">
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="font-bold text-slate-600">
+                      본문 (문단 사이 빈 줄 1개, 소제목은 줄 앞에 <code>## </code> 입력)
+                    </label>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setArticleEditorMode('write')}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-bold ${
+                          articleEditorMode === 'write' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600'
+                        }`}
+                      >
+                        작성
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setArticleEditorMode('preview')}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-bold ${
+                          articleEditorMode === 'preview' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600'
+                        }`}
+                      >
+                        실시간 미리보기
+                      </button>
+                    </div>
+                  </div>
+                  {articleEditorMode === 'write' ? (
+                    <textarea
+                      rows={9}
+                      placeholder={'## 첫 번째 소제목\n본문 내용을 입력하세요.\n\n## 두 번째 소제목\n추가 내용을 입력하세요.'}
+                      value={articleDraft.content}
+                      onChange={(e) => setArticleDraft({ ...articleDraft, content: e.target.value })}
+                      className="w-full px-3 py-2 rounded-lg border border-slate-200 font-mono text-xs"
+                    />
+                  ) : (
+                    <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-3 min-h-[200px]">
+                      <h3 className="text-lg font-black text-slate-900">{articleDraft.title || '(제목 없음)'}</h3>
+                      {articleDraft.content
+                        .split(/\n{2,}/)
+                        .map((b) => b.trim())
+                        .filter(Boolean)
+                        .map((block, idx) =>
+                          block.startsWith('## ') ? (
+                            <h4 key={idx} className="text-base font-extrabold text-slate-900 pt-2">
+                              {block.replace(/^##\s+/, '')}
+                            </h4>
+                          ) : (
+                            <p key={idx} className="text-sm text-slate-700 leading-relaxed whitespace-pre-line">
+                              {block}
+                            </p>
+                          )
+                        )}
+                    </div>
+                  )}
+                </div>
+
+                {/* External Channel Publish Log (Blog/SNS tracking) */}
+                <div className="sm:col-span-3 rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-2">
+                  <strong className="text-slate-800 block">외부 채널 발행 기록 (네이버 블로그 · 티스토리 · SNS 홍보 링크)</strong>
+                  <div className="flex flex-wrap gap-2">
+                    <select
+                      value={extChannelInput}
+                      onChange={(e) => setExtChannelInput(e.target.value)}
+                      className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs"
+                    >
+                      <option value="네이버 블로그">네이버 블로그</option>
+                      <option value="티스토리">티스토리</option>
+                      <option value="다음 콘텐츠뷰">다음 콘텐츠뷰</option>
+                      <option value="인스타그램·스레드">인스타그램·스레드</option>
+                      <option value="기타 채널">기타 채널</option>
+                    </select>
+                    <input
+                      type="url"
+                      value={extUrlInput}
+                      onChange={(e) => setExtUrlInput(e.target.value)}
+                      placeholder="https://blog.naver.com/..."
+                      className="flex-1 min-w-[200px] px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!extUrlInput.trim()) return;
+                        setArticleDraft({
+                          ...articleDraft,
+                          externalLinks: [
+                            ...(articleDraft.externalLinks || []),
+                            {
+                              channel: extChannelInput,
+                              url: extUrlInput.trim(),
+                              postedAt: new Date().toISOString().slice(0, 10),
+                            },
+                          ],
+                        });
+                        setExtUrlInput('');
+                      }}
+                      className="px-3 py-1.5 rounded-lg bg-slate-800 text-white font-bold text-xs"
+                    >
+                      + 링크 추가
+                    </button>
+                  </div>
+                  {(articleDraft.externalLinks || []).length > 0 && (
+                    <div className="space-y-1 pt-1">
+                      {(articleDraft.externalLinks || []).map((l, idx) => (
+                        <div key={idx} className="flex items-center justify-between gap-2 bg-white px-2.5 py-1.5 rounded-lg border border-slate-200">
+                          <span className="truncate">
+                            <strong className="text-sky-700 mr-1.5">[{l.channel}]</strong>
+                            <a href={l.url} target="_blank" rel="noopener noreferrer" className="hover:underline">
+                              {l.url}
+                            </a>
+                            <span className="text-slate-400 ml-1.5">({l.postedAt})</span>
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setArticleDraft({
+                                ...articleDraft,
+                                externalLinks: (articleDraft.externalLinks || []).filter((_, i) => i !== idx),
+                              })
+                            }
+                            className="text-rose-500 font-bold shrink-0"
+                          >
+                            삭제
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Saved Revision History (Rollback up to 5 versions) */}
+                {(articleDraft.revisions || []).length > 0 && (
+                  <div className="sm:col-span-3 rounded-xl bg-amber-50/70 border border-amber-200 p-3.5 space-y-2">
+                    <strong className="text-amber-900 block">저장 이력 · 이전 버전 복구 ({articleDraft.revisions!.length}건)</strong>
+                    <div className="space-y-1.5">
+                      {articleDraft.revisions!.map((rev, idx) => (
+                        <div key={idx} className="flex items-center justify-between gap-2 bg-white px-3 py-2 rounded-lg border border-amber-200/70">
+                          <div className="min-w-0">
+                            <span className="font-mono text-[10px] text-slate-400 mr-2">
+                              {rev.savedAt.slice(0, 16).replace('T', ' ')}
+                            </span>
+                            <strong className="text-slate-800 truncate">{rev.title}</strong>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setArticleDraft({
+                                ...articleDraft,
+                                title: rev.title,
+                                summary: rev.summary,
+                                content: rev.content,
+                              });
+                              notify('이전 버전 내용을 편집기로 불러왔습니다. 저장 버튼을 눌러 반영하세요.');
+                            }}
+                            className="px-2.5 py-1 rounded-lg bg-amber-600 text-white font-bold text-[11px] shrink-0"
+                          >
+                            이 버전 복구
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
               <div className="flex flex-wrap gap-2">
                 <button
@@ -1189,7 +1582,16 @@ export default function AdminConsole() {
                       <strong className="text-sm text-slate-900 block">{art.title}</strong>
                       <p className="text-slate-600 mt-0.5">{art.summary}</p>
                     </div>
-                    <div className="flex gap-1.5 shrink-0">
+                    <div className="flex gap-1.5 shrink-0 flex-wrap">
+                      {art.status === 'published' && (
+                        <button
+                          type="button"
+                          onClick={() => handleIndexNow([`/articles/${art.slug}`])}
+                          className="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold"
+                        >
+                          IndexNow 핑
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => setArticleDraft({ ...art })}
@@ -1387,8 +1789,14 @@ export default function AdminConsole() {
                 <a href="/sitemap.xml" target="_blank" className="px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50">
                   sitemap.xml ↗
                 </a>
+                <a href="/rss.xml" target="_blank" className="px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-emerald-700 hover:bg-emerald-50">
+                  rss.xml (네이버) ↗
+                </a>
                 <a href="/robots.txt" target="_blank" className="px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50">
                   robots.txt ↗
+                </a>
+                <a href="/ads.txt" target="_blank" className="px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50">
+                  ads.txt ↗
                 </a>
                 <a href={`/${data.settings.indexNowKey}.txt`} target="_blank" className="px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50">
                   IndexNow 키 ↗
@@ -1402,10 +1810,18 @@ export default function AdminConsole() {
                 <button
                   type="button"
                   disabled={busyIndexing}
+                  onClick={handleIndexNowSitemap}
+                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold"
+                >
+                  {busyIndexing ? '전송 중...' : '⚡ 전체 사이트맵 네이버+Bing IndexNow 원클릭 제출'}
+                </button>
+                <button
+                  type="button"
+                  disabled={busyIndexing}
                   onClick={() => handleIndexNow(selectedPaths.length > 0 ? selectedPaths : allUrls.map((u) => u.path))}
                   className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white text-xs font-bold"
                 >
-                  {busyIndexing ? '처리 중...' : selectedPaths.length > 0 ? `선택 ${selectedPaths.length}건 IndexNow 제출` : `전체 ${allUrls.length}건 IndexNow 일괄 제출`}
+                  {busyIndexing ? '처리 중...' : selectedPaths.length > 0 ? `선택 ${selectedPaths.length}건 IndexNow 제출` : `목록 ${allUrls.length}건 IndexNow 제출`}
                 </button>
                 <button
                   type="button"
@@ -1434,6 +1850,22 @@ export default function AdminConsole() {
                   </>
                 )}
               </div>
+
+              {lastIndexNowEngines.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 text-xs">
+                  <span className="font-bold text-slate-600">최근 전송 결과:</span>
+                  {lastIndexNowEngines.map((eng) => (
+                    <span
+                      key={eng.label}
+                      className={`px-2.5 py-1 rounded-full font-bold ${
+                        eng.ok ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-700'
+                      }`}
+                    >
+                      {eng.label}: HTTP {eng.status || 'ERR'} {eng.ok ? '✓' : '✕'}
+                    </span>
+                  ))}
+                </div>
+              )}
 
               <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
                 <input
@@ -1571,8 +2003,8 @@ export default function AdminConsole() {
                 <h1 className="text-2xl font-black text-slate-900">통계 · 전환 분석</h1>
                 <p className="text-sm text-slate-500">방문자 추이, 인기 지역, 앱 다운로드 클릭, 검색어 및 0건 검색어 리포트</p>
               </div>
-              <div className="flex items-center gap-2">
-                {([7, 14, 30] as const).map((d) => (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {([1, 7, 14, 30, 60, 90] as const).map((d) => (
                   <button
                     key={d}
                     type="button"
@@ -1581,7 +2013,7 @@ export default function AdminConsole() {
                       statsRange === d ? 'bg-slate-900 text-white' : 'bg-white border border-slate-200 text-slate-600'
                     }`}
                   >
-                    최근 {d}일
+                    {d === 1 ? '오늘' : `${d}일`}
                   </button>
                 ))}
                 <button
@@ -1651,6 +2083,100 @@ export default function AdminConsole() {
                     </div>
                   );
                 })}
+              </div>
+            </div>
+
+            {/* CTA Conversions + Device Split + Section Share + Platform Sources */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              {/* Device Ratio (Mobile vs PC) */}
+              <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+                <h3 className="font-bold text-slate-900 text-sm">기기별 방문 비중 (모바일 vs PC)</h3>
+                {analytics.mobileViews + analytics.desktopViews === 0 ? (
+                  <p className="text-xs text-slate-400 py-4 text-center">신규 방문부터 기기 비율이 자동 집계됩니다.</p>
+                ) : (
+                  (() => {
+                    const tot = analytics.mobileViews + analytics.desktopViews;
+                    const mPct = Math.round((analytics.mobileViews / tot) * 100);
+                    const dPct = 100 - mPct;
+                    return (
+                      <div className="space-y-2.5 text-xs">
+                        <div className="h-3 rounded-full bg-slate-200 overflow-hidden flex">
+                          <div className="bg-sky-500 h-full" style={{ width: `${mPct}%` }} />
+                          <div className="bg-slate-700 h-full" style={{ width: `${dPct}%` }} />
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="font-bold text-sky-700">📱 모바일 {mPct}% ({analytics.mobileViews}회)</span>
+                          <span className="font-bold text-slate-700">💻 PC {dPct}% ({analytics.desktopViews}회)</span>
+                        </div>
+                      </div>
+                    );
+                  })()
+                )}
+
+                <div className="pt-3 border-t border-slate-100 space-y-2">
+                  <h4 className="font-bold text-slate-800 text-xs">핵심 전환(CTA) 이벤트 ({statsRange === 1 ? '오늘' : `${statsRange}일`})</h4>
+                  <div className="grid grid-cols-2 gap-2 text-xs">
+                    <div className="p-2 rounded-lg bg-slate-50">
+                      <span className="text-[10px] text-slate-500 block">앱 설치 클릭</span>
+                      <strong className="text-teal-700">{analytics.totalAppClicks}회</strong>
+                    </div>
+                    <div className="p-2 rounded-lg bg-slate-50">
+                      <span className="text-[10px] text-slate-500 block">가맹점 조회 클릭</span>
+                      <strong className="text-sky-700">{analytics.totalMerchantClicks}회</strong>
+                    </div>
+                    <div className="p-2 rounded-lg bg-slate-50">
+                      <span className="text-[10px] text-slate-500 block">캘린더 알람(.ics)</span>
+                      <strong className="text-indigo-700">{analytics.totalCalendarDownloads}회</strong>
+                    </div>
+                    <div className="p-2 rounded-lg bg-slate-50">
+                      <span className="text-[10px] text-slate-500 block">공식·지도 외부이동</span>
+                      <strong className="text-amber-700">{analytics.totalOfficialClicks}회</strong>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Content Section Share */}
+              <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+                <h3 className="font-bold text-slate-900 text-sm">콘텐츠 섹션별 조회 비중</h3>
+                {analytics.topSections.length === 0 ? (
+                  <p className="text-xs text-slate-400 py-8 text-center">신규 방문부터 섹션별 비중이 집계됩니다.</p>
+                ) : (
+                  <div className="space-y-2 text-xs">
+                    {analytics.topSections.slice(0, 7).map((sec) => {
+                      const maxSec = Math.max(...analytics.topSections.map((s) => s.count), 1);
+                      const pct = Math.max(5, Math.round((sec.count / maxSec) * 100));
+                      return (
+                        <div key={sec.key} className="space-y-1">
+                          <div className="flex justify-between">
+                            <span className="font-semibold text-slate-700">{sec.label}</span>
+                            <strong className="text-slate-900">{sec.count}회</strong>
+                          </div>
+                          <div className="h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                            <div className="h-full bg-sky-500 rounded-full" style={{ width: `${pct}%` }} />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* Platform / Search / AI Sources */}
+              <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+                <h3 className="font-bold text-slate-900 text-sm">유입 플랫폼 · AI 검색 비중</h3>
+                {analytics.topSources.length === 0 ? (
+                  <p className="text-xs text-slate-400 py-8 text-center">신규 방문부터 플랫폼별 유입이 집계됩니다.</p>
+                ) : (
+                  <div className="space-y-2 text-xs">
+                    {analytics.topSources.slice(0, 7).map((src) => (
+                      <div key={src.key} className="flex items-center justify-between p-2 rounded-lg bg-slate-50">
+                        <span className={`px-2 py-0.5 rounded-full font-bold text-[11px] ${src.color}`}>{src.label}</span>
+                        <strong className="text-slate-800">{src.count}회</strong>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
 
