@@ -1,10 +1,10 @@
 import React, { useMemo, useState } from 'react';
-import type { AppMaster, RegionItem } from '../lib/types';
+import type { AppSummary, RegionSummary } from '../lib/types';
 import { SIDO_LIST, formatManwon, getBudgetStatusMeta } from '../lib/format';
 
 interface Props {
-  regions: RegionItem[];
-  apps: AppMaster[];
+  regions: RegionSummary[];
+  apps: AppSummary[];
   initialSido?: string;
   initialQuery?: string;
   compact?: boolean;
@@ -31,7 +31,7 @@ export default function RegionExplorer({
   const [sortBy, setSortBy] = useState<'default' | 'discount' | 'limit' | 'maxBenefit'>('default');
 
   const appMap = useMemo(() => {
-    const m = new Map<string, AppMaster>();
+    const m = new Map<string, AppSummary>();
     apps.forEach((a) => m.set(a.id, a));
     return m;
   }, [apps]);

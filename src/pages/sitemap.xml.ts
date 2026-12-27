@@ -11,10 +11,14 @@ export const GET: APIRoute = async ({ locals }) => {
   const staticPaths = [
     { loc: '/', priority: '1.0', changefreq: 'daily' },
     { loc: '/regions', priority: '0.9', changefreq: 'daily' },
+    { loc: '/calendar', priority: '0.9', changefreq: 'daily' },
     { loc: '/compare', priority: '0.9', changefreq: 'daily' },
     { loc: '/calculator', priority: '0.9', changefreq: 'weekly' },
     { loc: '/apps', priority: '0.85', changefreq: 'weekly' },
     { loc: '/travel', priority: '0.85', changefreq: 'weekly' },
+    { loc: '/guide', priority: '0.85', changefreq: 'monthly' },
+    { loc: '/about', priority: '0.5', changefreq: 'monthly' },
+    { loc: '/privacy', priority: '0.4', changefreq: 'monthly' },
     ...SIDO_LIST.map((s) => ({ loc: `/regions/${s.code}`, priority: '0.8', changefreq: 'daily' })),
   ];
 

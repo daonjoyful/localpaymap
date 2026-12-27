@@ -1,10 +1,10 @@
 import React, { useMemo, useState } from 'react';
-import type { AppMaster, RegionItem } from '../lib/types';
+import type { AppSummary, RegionSummary } from '../lib/types';
 import { formatManwon, formatWon, getBudgetStatusMeta } from '../lib/format';
 
 interface Props {
-  regions: RegionItem[];
-  apps: AppMaster[];
+  regions: RegionSummary[];
+  apps: AppSummary[];
 }
 
 export default function RegionCompareRanking({ regions, apps }: Props) {
@@ -13,15 +13,15 @@ export default function RegionCompareRanking({ regions, apps }: Props) {
   const [rankBy, setRankBy] = useState<'maxBenefit' | 'discount' | 'limit' | 'special'>('maxBenefit');
   const [compareIds, setCompareIds] = useState<string[]>(() => {
     const defaults = [
-      regions.find((r) => r.sidoCode === 'seoul')?.id,
-      regions.find((r) => r.sidoCode === 'busan')?.id,
-      regions.find((r) => r.sidoCode === 'jeju')?.id,
+      regions.find((r) => r.id === 'seoul-main')?.id || regions.find((r) => r.sidoCode === 'seoul')?.id,
+      regions.find((r) => r.id === 'busan-main')?.id || regions.find((r) => r.sidoCode === 'busan')?.id,
+      regions.find((r) => r.id === 'jeju-main')?.id || regions.find((r) => r.sidoCode === 'jeju')?.id,
     ].filter(Boolean) as string[];
     return defaults.length > 0 ? defaults : regions.slice(0, 3).map((r) => r.id);
   });
 
   const appMap = useMemo(() => {
-    const m = new Map<string, AppMaster>();
+    const m = new Map<string, AppSummary>();
     apps.forEach((a) => m.set(a.id, a));
     return m;
   }, [apps]);
@@ -52,7 +52,7 @@ export default function RegionCompareRanking({ regions, apps }: Props) {
   }, [regions, filterMode, rankBy]);
 
   const compareItems = useMemo(
-    () => compareIds.map((id) => regions.find((r) => r.id === id)).filter(Boolean) as RegionItem[],
+    () => compareIds.map((id) => regions.find((r) => r.id === id)).filter(Boolean) as RegionSummary[],
     [compareIds, regions]
   );
 

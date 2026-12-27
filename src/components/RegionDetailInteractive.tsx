@@ -150,15 +150,35 @@ export default function RegionDetailInteractive({ region, app }: Props) {
             <h2 className="text-xl font-extrabold text-slate-900">{region.name} 가맹점 확인</h2>
             <p className="text-sm text-slate-600 mt-1">{region.merchants.summary}</p>
           </div>
-          <a
-            href={region.merchants.merchantSearchUrl || region.officialUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={trackMerchantClick}
-            className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-bold shadow-sm transition shrink-0"
-          >
-            공식 가맹점·안내 바로가기 ↗
-          </a>
+          <div className="flex flex-wrap gap-2 shrink-0">
+            <a
+              href={`https://map.naver.com/p/search/${encodeURIComponent(`${region.sigungu} ${region.name} 가맹점`)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={trackMerchantClick}
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold shadow-sm transition"
+            >
+              네이버지도 검색 ↗
+            </a>
+            <a
+              href={`https://map.kakao.com/?q=${encodeURIComponent(`${region.sigungu} ${region.name} 가맹점`)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={trackMerchantClick}
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs sm:text-sm font-bold shadow-sm transition"
+            >
+              카카오맵 검색 ↗
+            </a>
+            <a
+              href={region.merchants.merchantSearchUrl || region.officialUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={trackMerchantClick}
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs sm:text-sm font-bold shadow-sm transition"
+            >
+              지자체 공식 조회 ↗
+            </a>
+          </div>
         </div>
 
         <div className="bg-teal-50/70 border border-teal-100 rounded-xl p-3.5 text-xs sm:text-sm text-teal-900">

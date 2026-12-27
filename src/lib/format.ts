@@ -1,4 +1,4 @@
-import type { RegionItem } from './types';
+import type { AppMaster, AppSummary, RegionItem, RegionSummary } from './types';
 
 export const SIDO_LIST = [
   { code: 'seoul', name: '서울특별시', short: '서울' },
@@ -19,6 +19,42 @@ export const SIDO_LIST = [
   { code: 'gyeongnam', name: '경상남도', short: '경남' },
   { code: 'jeju', name: '제주특별자치도', short: '제주' },
 ] as const;
+
+export function toRegionSummary(r: RegionItem): RegionSummary {
+  return {
+    id: r.id,
+    sidoCode: r.sidoCode,
+    sidoName: r.sidoName,
+    sidoShort: r.sidoShort,
+    sidoOrder: r.sidoOrder,
+    sigungu: r.sigungu,
+    name: r.name,
+    types: r.types,
+    appId: r.appId,
+    benefit: {
+      discountRate: r.benefit.discountRate,
+      specialDiscountRate: r.benefit.specialDiscountRate,
+      benefitType: r.benefit.benefitType,
+      monthlyLimit: r.benefit.monthlyLimit,
+      holdingLimit: r.benefit.holdingLimit,
+      issueSchedule: r.benefit.issueSchedule,
+      budgetStatus: r.benefit.budgetStatus,
+      allowNonResident: r.benefit.allowNonResident,
+      isTravelHotspot: r.benefit.isTravelHotspot,
+      populationDeclineBonus: r.benefit.populationDeclineBonus,
+    },
+  };
+}
+
+export function toAppSummary(a: AppMaster): AppSummary {
+  return {
+    id: a.id,
+    name: a.name,
+    shortName: a.shortName,
+    provider: a.provider,
+    color: a.color,
+  };
+}
 
 export function formatManwon(amount: number): string {
   if (!amount) return '0원';
@@ -44,6 +80,39 @@ export function getBudgetStatusMeta(status: RegionItem['benefit']['budgetStatus'
   }
 }
 
+export function getNextMonthlyOpenInfo() {
+  const nowKst = new Date(Date.now() + 9 * 60 * 60 * 1000);
+  const year = nowKst.getUTCFullYear();
+  const month = nowKst.getUTCMonth(); // 0-indexed
+  const day = nowKst.getUTCDate();
+
+  let targetYear = year;
+  let targetMonth = month;
+  if (day > 1) {
+    targetMonth = month + 1;
+    if (targetMonth > 11) {
+      targetMonth = 0;
+      targetYear += 1;
+    }
+  }
+  const targetDate = new Date(Date.UTC(targetYear, targetMonth, 1, 0, 0, 0));
+  const todayStart = new Date(Date.UTC(year, month, day, 0, 0, 0));
+  const diffDays = Math.max(0, Math.round((targetDate.getTime() - todayStart.getTime()) / 86400000));
+  const targetLabel = `${targetYear}년 ${targetMonth + 1}월 1일`;
+  const currentMonthStr = `${year}-${String(month + 1).padStart(2, '0')}`;
+  const nextMonthStr = `${targetYear}-${String(targetMonth + 1).padStart(2, '0')}`;
+
+  return {
+    diffDays,
+    isToday: diffDays === 0,
+    targetLabel,
+    targetYear,
+    targetMonth: targetMonth + 1,
+    currentMonthStr,
+    nextMonthStr,
+  };
+}
+
 export interface SavingsCalculation {
   monthlyEligibleSpend: number;
   monthlyDiscountBenefit: number;
@@ -57,16 +126,12 @@ export interface SavingsCalculation {
   effectiveReturnRate: number;
 }
 
-/**
- * Calculates combined direct discount/cashback + year-end income tax deduction advantage
- * compared to standard credit card (15% deduction vs 30% local currency / 40% traditional market).
- */
 export function calculateLocalGiftSavings(params: {
   monthlySpend: number;
   monthlyLimit: number;
   discountRate: number;
-  taxBracketRate: number; // e.g. 0.06, 0.15, 0.24, 0.35
-  traditionalMarketRatio: number; // 0 to 1
+  taxBracketRate: number;
+  traditionalMarketRatio: number;
 }): SavingsCalculation {
   const { monthlySpend, monthlyLimit, discountRate, taxBracketRate, traditionalMarketRatio } = params;
   const monthlyEligibleSpend = Math.min(monthlySpend, monthlyLimit);
@@ -77,11 +142,9 @@ export function calculateLocalGiftSavings(params: {
   const marketSpend = annualSpend * traditionalMarketRatio;
   const generalSpend = annualSpend * (1 - traditionalMarketRatio);
 
-  // Local currency deduction: 30% general + 40% traditional market (capped at typical 3,000,000 + 1,000,000)
   const localDeduction = Math.min(generalSpend * 0.3, 3000000) + Math.min(marketSpend * 0.4, 1000000);
   const creditDeduction = Math.min(annualSpend * 0.15, 3000000);
 
-  // Include local income tax (10% of national tax -> 1.1x)
   const effectiveTaxRate = taxBracketRate * 1.1;
   const estimatedTaxRefund = Math.round(localDeduction * effectiveTaxRate);
   const creditCardComparisonRefund = Math.round(creditDeduction * effectiveTaxRate);

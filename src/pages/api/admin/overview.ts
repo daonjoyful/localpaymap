@@ -5,6 +5,7 @@ import {
   getAllRegions,
   getIndexRecords,
   getKvBackend,
+  getMonthlyNotices,
   getRecentStats,
   getReports,
   getSiteSettings,
@@ -17,13 +18,14 @@ export const GET: APIRoute = async ({ request, locals }) => {
     return new Response(JSON.stringify({ error: 'Unauthorized' }), { status: 401 });
   }
 
-  const [settings, regions, apps, indexRecords, stats, reports] = await Promise.all([
+  const [settings, regions, apps, indexRecords, stats, reports, monthlyNotices] = await Promise.all([
     getSiteSettings(env),
     getAllRegions(env, true),
     getAllApps(env),
     getIndexRecords(env),
     getRecentStats(env, 30),
     getReports(env),
+    getMonthlyNotices(env),
   ]);
 
   const { status: kvStatus } = getKvBackend(env);
@@ -38,6 +40,7 @@ export const GET: APIRoute = async ({ request, locals }) => {
       indexRecords,
       stats,
       reports,
+      monthlyNotices,
     }),
     { headers: { 'Content-Type': 'application/json' } }
   );

@@ -19,6 +19,14 @@ export interface AppMaster {
   installSteps: InstallStep[];
 }
 
+export interface AppSummary {
+  id: string;
+  name: string;
+  shortName: string;
+  provider: string;
+  color: string;
+}
+
 export interface RegionBenefit {
   discountRate: number;
   specialDiscountRate: number;
@@ -78,8 +86,48 @@ export interface RegionItem {
   faqs: RegionFaq[];
   seo: RegionSeo;
   updatedAt: string;
+  verifiedMonth?: string; // e.g. '2026-12'
   isCustom?: boolean;
   isHidden?: boolean;
+}
+
+/** Lightweight projection for client islands (reduces HTML payload by ~88%) */
+export interface RegionSummary {
+  id: string;
+  sidoCode: string;
+  sidoName: string;
+  sidoShort: string;
+  sidoOrder: number;
+  sigungu: string;
+  name: string;
+  types: string[];
+  appId: string;
+  benefit: {
+    discountRate: number;
+    specialDiscountRate: number;
+    benefitType: string;
+    monthlyLimit: number;
+    holdingLimit: number;
+    issueSchedule: string;
+    budgetStatus: 'active' | 'low' | 'exhausted';
+    allowNonResident: boolean;
+    isTravelHotspot: boolean;
+    populationDeclineBonus: boolean;
+  };
+}
+
+export interface MonthlyNotice {
+  id: string;
+  month: string; // e.g. '2027-01' or '2026-12'
+  category: '발행일정' | '할인상향' | '예산소진' | '명절특판' | '제도변경';
+  sidoCode: string; // 'all' or sidoCode
+  regionId?: string;
+  title: string;
+  summary: string;
+  eventDate?: string; // e.g. '2027-01-01 09:00'
+  linkUrl?: string;
+  pinned?: boolean;
+  createdAt: string;
 }
 
 export interface SiteSettings {
@@ -137,6 +185,6 @@ export interface UserReport {
 
 export interface AdminAuthConfig {
   username: string;
-  passwordHash?: string; // SHA-256 hex if customized in KV
+  passwordHash?: string;
   updatedAt?: string;
 }

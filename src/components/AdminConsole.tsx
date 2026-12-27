@@ -3,13 +3,14 @@ import type {
   AppMaster,
   DailyStats,
   IndexRecord,
+  MonthlyNotice,
   RegionItem,
   SiteSettings,
   UserReport,
 } from '../lib/types';
 import { SIDO_LIST, formatManwon, getBudgetStatusMeta } from '../lib/format';
 
-type TabKey = 'dashboard' | 'indexing' | 'analytics' | 'regions' | 'apps' | 'settings';
+type TabKey = 'dashboard' | 'notices' | 'indexing' | 'analytics' | 'regions' | 'apps' | 'settings';
 
 interface OverviewResponse {
   user: string;
@@ -20,6 +21,7 @@ interface OverviewResponse {
   indexRecords: Record<string, IndexRecord>;
   stats: DailyStats[];
   reports: UserReport[];
+  monthlyNotices: MonthlyNotice[];
 }
 
 export default function AdminConsole() {
@@ -40,6 +42,21 @@ export default function AdminConsole() {
 
   // App CMS state
   const [editingApp, setEditingApp] = useState<AppMaster | null>(null);
+
+  // Monthly Notice CMS state
+  const [noticeDraft, setNoticeDraft] = useState<MonthlyNotice>({
+    id: '',
+    month: new Date().toISOString().slice(0, 7),
+    category: '발행일정',
+    sidoCode: 'all',
+    regionId: '',
+    title: '',
+    summary: '',
+    eventDate: '',
+    linkUrl: '',
+    pinned: false,
+    createdAt: '',
+  });
 
   // Indexing state
   const [indexFilter, setIndexFilter] = useState<'all' | 'unsubmitted' | 'submitted' | 'indexed' | 'error'>('all');
@@ -171,10 +188,14 @@ export default function AdminConsole() {
     const base = [
       { path: '/', label: '메인 홈', type: '핵심', regionId: '', noindex: false },
       { path: '/regions', label: '전국 상품권 목록', type: '핵심', regionId: '', noindex: false },
+      { path: '/calendar', label: '월초 발행 캘린더 · 소식', type: '핵심', regionId: '', noindex: false },
       { path: '/compare', label: '전국 혜택 TOP 랭킹 · 비교', type: '핵심', regionId: '', noindex: false },
       { path: '/calculator', label: '절약액 계산기', type: '핵심', regionId: '', noindex: false },
       { path: '/apps', label: '앱 설치 · 다운로드', type: '핵심', regionId: '', noindex: false },
       { path: '/travel', label: '여행객 추천 상품권', type: '핵심', regionId: '', noindex: false },
+      { path: '/guide', label: '완벽 이용 가이드', type: '핵심', regionId: '', noindex: false },
+      { path: '/about', label: '서비스 소개', type: '핵심', regionId: '', noindex: false },
+      { path: '/privacy', label: '개인정보처리방침', type: '핵심', regionId: '', noindex: false },
       ...SIDO_LIST.map((s) => ({
         path: `/regions/${s.code}`,
         label: `${s.name} 목록`,
@@ -498,8 +519,66 @@ export default function AdminConsole() {
   const indexedCount = allUrls.filter((u) => u.rec.googleStatus === 'indexed' || u.rec.naverStatus === 'indexed').length;
   const submittedCount = allUrls.filter((u) => u.rec.googleStatus === 'submitted' || u.rec.naverStatus === 'submitted').length;
 
+  const handleSaveNotice = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!noticeDraft.title.trim()) return;
+    const res = await fetch('/api/admin/notices', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ notice: noticeDraft }),
+    });
+    if (res.ok) {
+      notify('월초 정책·발행 소식이 등록되었습니다.');
+      setNoticeDraft({
+        id: '',
+        month: new Date().toISOString().slice(0, 7),
+        category: '발행일정',
+        sidoCode: 'all',
+        regionId: '',
+        title: '',
+        summary: '',
+        eventDate: '',
+        linkUrl: '',
+        pinned: false,
+        createdAt: '',
+      });
+      await fetchOverview();
+    } else {
+      notify('공지 저장 실패', 'err');
+    }
+  };
+
+  const handleDeleteNotice = async (id: string) => {
+    if (!confirm('이 공지 소식을 삭제하시겠습니까?')) return;
+    const res = await fetch('/api/admin/notices', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'delete', id }),
+    });
+    if (res.ok) {
+      notify('공지가 삭제되었습니다.');
+      await fetchOverview();
+    }
+  };
+
+  const handleBulkVerifyMonth = async () => {
+    if (selectedIds.length === 0) return;
+    const currentMonth = new Date().toISOString().slice(0, 7);
+    const res = await fetch('/api/admin/regions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'bulk', ids: selectedIds, patch: { verifiedMonth: currentMonth } }),
+    });
+    if (res.ok) {
+      notify(`${selectedIds.length}개 지역에 [${currentMonth} 확인 완료] 배지가 반영되었습니다.`);
+      setSelectedIds([]);
+      await fetchOverview();
+    }
+  };
+
   const navItems: { key: TabKey; label: string; badge?: number }[] = [
     { key: 'dashboard', label: '대시보드' },
+    { key: 'notices', label: '월초 공지 · 발행 소식', badge: data.monthlyNotices?.length || 0 },
     { key: 'indexing', label: '색인 · SEO 관리' },
     { key: 'analytics', label: '통계 · 전환 분석' },
     { key: 'regions', label: '상품권 상세 관리', badge: data.regions.length },
@@ -700,6 +779,167 @@ export default function AdminConsole() {
                     ))}
                   </div>
                 )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ==================== MONTHLY NOTICES ==================== */}
+        {tab === 'notices' && (
+          <div className="space-y-6">
+            <div>
+              <h1 className="text-2xl font-black text-slate-900">월초 발행 · 정책 변동 소식 관리</h1>
+              <p className="text-sm text-slate-500">
+                매월 초 지자체 발표(할인율 상향, 발행일시, 예산 조기소진, 명절특판)를 등록하면 홈·월초 캘린더·해당 지역 상세에 자동 노출됩니다.
+              </p>
+            </div>
+
+            <form onSubmit={handleSaveNotice} className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4 text-xs">
+              <h2 className="font-bold text-sm text-slate-900">
+                {noticeDraft.id ? '공지 수정' : '새 월별 정책·발행 소식 등록'}
+              </h2>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-600 mb-1">기준월 (예: 2027-01)</label>
+                  <input
+                    type="text"
+                    required
+                    value={noticeDraft.month}
+                    onChange={(e) => setNoticeDraft({ ...noticeDraft, month: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-200"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-600 mb-1">분류</label>
+                  <select
+                    value={noticeDraft.category}
+                    onChange={(e) => setNoticeDraft({ ...noticeDraft, category: e.target.value as any })}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-200"
+                  >
+                    <option value="발행일정">발행일정</option>
+                    <option value="할인상향">할인상향</option>
+                    <option value="명절특판">명절특판</option>
+                    <option value="예산소진">예산소진</option>
+                    <option value="제도변경">제도변경</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-600 mb-1">대상 시·도</label>
+                  <select
+                    value={noticeDraft.sidoCode}
+                    onChange={(e) => setNoticeDraft({ ...noticeDraft, sidoCode: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-200"
+                  >
+                    <option value="all">전국 전체</option>
+                    {SIDO_LIST.map((s) => (
+                      <option key={s.code} value={s.code}>{s.name}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-600 mb-1">발행/적용 일시 (선택)</label>
+                  <input
+                    type="text"
+                    placeholder="예: 1월 1일 09:00"
+                    value={noticeDraft.eventDate || ''}
+                    onChange={(e) => setNoticeDraft({ ...noticeDraft, eventDate: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-200"
+                  />
+                </div>
+                <div className="sm:col-span-2 lg:col-span-4">
+                  <label className="block font-bold text-slate-600 mb-1">제목</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="예: 수원페이 1월 1일 오전 9시 인센티브 7%·한도 50만원 오픈"
+                    value={noticeDraft.title}
+                    onChange={(e) => setNoticeDraft({ ...noticeDraft, title: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-200"
+                  />
+                </div>
+                <div className="sm:col-span-2 lg:col-span-4">
+                  <label className="block font-bold text-slate-600 mb-1">요약 내용</label>
+                  <textarea
+                    rows={2}
+                    required
+                    value={noticeDraft.summary}
+                    onChange={(e) => setNoticeDraft({ ...noticeDraft, summary: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-200"
+                  />
+                </div>
+                <div className="sm:col-span-2 flex items-center gap-4">
+                  <label className="inline-flex items-center gap-1.5 font-bold text-slate-700">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(noticeDraft.pinned)}
+                      onChange={(e) => setNoticeDraft({ ...noticeDraft, pinned: e.target.checked })}
+                    />
+                    홈·캘린더 상단 고정
+                  </label>
+                </div>
+              </div>
+              <div className="flex gap-2">
+                <button type="submit" className="px-5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold">
+                  {noticeDraft.id ? '수정 저장' : '공지 등록'}
+                </button>
+                {noticeDraft.id && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setNoticeDraft({
+                        id: '',
+                        month: new Date().toISOString().slice(0, 7),
+                        category: '발행일정',
+                        sidoCode: 'all',
+                        regionId: '',
+                        title: '',
+                        summary: '',
+                        eventDate: '',
+                        linkUrl: '',
+                        pinned: false,
+                        createdAt: '',
+                      })
+                    }
+                    className="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold"
+                  >
+                    취소
+                  </button>
+                )}
+              </div>
+            </form>
+
+            <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+              <h2 className="font-bold text-slate-900 text-sm">등록된 월별 소식 ({data.monthlyNotices?.length || 0})</h2>
+              <div className="space-y-2.5">
+                {(data.monthlyNotices || []).map((n) => (
+                  <div key={n.id} className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-1.5 mb-1">
+                        {n.pinned && <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-bold">고정</span>}
+                        <span className="px-2 py-0.5 rounded bg-sky-100 text-sky-800 font-bold">{n.category}</span>
+                        <span className="text-slate-500 font-semibold">{n.month} · {n.sidoCode}</span>
+                      </div>
+                      <strong className="text-slate-900 text-sm block">{n.title}</strong>
+                      <p className="text-slate-600 mt-0.5">{n.summary}</p>
+                    </div>
+                    <div className="flex gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setNoticeDraft({ ...n })}
+                        className="px-3 py-1.5 rounded-lg bg-slate-900 text-white font-bold"
+                      >
+                        편집
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteNotice(n.id)}
+                        className="px-3 py-1.5 rounded-lg bg-rose-50 text-rose-600 font-bold"
+                      >
+                        삭제
+                      </button>
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
           </div>
@@ -1107,6 +1347,13 @@ export default function AdminConsole() {
                     className="px-3.5 py-1.5 rounded-lg bg-sky-600 text-white text-xs font-bold"
                   >
                     일괄 적용
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleBulkVerifyMonth}
+                    className="px-3.5 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold"
+                  >
+                    이번 달 확인완료 표기
                   </button>
                 </div>
               )}

@@ -1,0 +1,58 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { getSiteSettings } from '../lib/store';
+
+const settings = await getSiteSettings(Astro.locals.runtime?.env);
+---
+
+<BaseLayout
+  title="개인정보처리방침"
+  description={`${settings.siteName} 개인정보처리방침 및 Google AdSense 쿠키·맞춤형 광고 이용 안내.`}
+>
+  <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-6">
+    <h1 class="text-3xl font-black text-slate-900">개인정보처리방침</h1>
+    <div class="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 space-y-5 text-sm text-slate-700 leading-relaxed shadow-sm">
+      <p>
+        <strong>{settings.siteName}</strong>({settings.siteUrl})은 이용자의 개인정보를 중요시하며 「개인정보 보호법」 및 관련 법령을 준수합니다.
+      </p>
+
+      <div>
+        <h2 class="font-extrabold text-base text-slate-900 mb-1.5">1. 수집하는 정보 및 이용 목적</h2>
+        <p>
+          본 사이트는 별도의 회원가입 없이 누구나 이용할 수 있으며, 이름·주민등록번호·연락처 등 민감한 개인정보를 수집하지 않습니다.
+          다만 서비스 품질 개선 및 통계 분석을 위해 비식별 방문 기록(페이지 조회수, 인기 지역, 사이트 내 검색어, 외부 버튼 클릭 수) 및
+          이용자가 자발적으로 입력한 정보 수정 제보 내용을 익명으로 처리할 수 있습니다.
+        </p>
+      </div>
+
+      <div>
+        <h2 class="font-extrabold text-base text-slate-900 mb-1.5">2. 쿠키(Cookie) 및 Google AdSense 광고 안내</h2>
+        <p>
+          본 사이트는 운영을 위해 <strong>Google AdSense</strong> 등 제3자 광고 서비스를 이용할 수 있습니다.
+          Google을 포함한 제3자 공급업체는 쿠키를 사용하여 이용자의 본 사이트 및 다른 웹사이트 과거 방문 기록을 기반으로 맞춤형 광고를 게재할 수 있습니다.
+        </p>
+        <p class="mt-2">
+          이용자는 <a href="https://adssettings.google.com" target="_blank" rel="noopener noreferrer" class="text-sky-700 underline font-semibold">Google 광고 설정</a>에서 맞춤형 광고를 해제하거나,
+          브라우저 설정을 통해 쿠키 저장을 거부할 수 있습니다.
+        </p>
+      </div>
+
+      <div>
+        <h2 class="font-extrabold text-base text-slate-900 mb-1.5">3. 외부 링크에 대한 책임</h2>
+        <p>
+          본 사이트에는 각 지방자치단체 공식 누리집, Google Play, Apple App Store, 네이버 지도, 카카오맵 등 외부 사이트로 연결되는 링크가 포함되어 있습니다.
+          외부 사이트에서 수집되는 개인정보 및 서비스 정책은 해당 운영 기관의 정책을 따릅니다.
+        </p>
+      </div>
+
+      <div>
+        <h2 class="font-extrabold text-base text-slate-900 mb-1.5">4. 개인정보 보호 문의</h2>
+        <p>
+          개인정보 처리 및 권리 행사에 관한 문의는 운영 이메일(<strong>{settings.contactEmail || 'admin@localpaymap.kr'}</strong>)로 연락해 주시기 바랍니다.
+        </p>
+      </div>
+
+      <p class="text-xs text-slate-400 pt-2 border-t border-slate-100">시행일자: 2026년 12월 27일</p>
+    </div>
+  </div>
+</BaseLayout>

@@ -1,0 +1,31 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import MonthlyCalendarView from '../components/MonthlyCalendarView';
+import { getAllRegions, getMonthlyNotices } from '../lib/store';
+import { toRegionSummary } from '../lib/format';
+
+const env = Astro.locals.runtime?.env;
+const [regions, notices] = await Promise.all([getAllRegions(env, false), getMonthlyNotices(env)]);
+const summaries = regions.map(toRegionSummary);
+---
+
+<BaseLayout
+  title="매월 1일 지역사랑상품권 발행 일정 캘린더 · 월초 변동 소식"
+  description="전국 196개 지역사랑상품권의 매월 초 발행 시간대(00:15·09:00·10:00·상시), 예산 소진 현황, 특별 할인 소식을 확인하고 반복 충전 알림을 등록하세요."
+>
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-6">
+    <div>
+      <nav class="text-xs text-slate-500 mb-2">
+        <a href="/" class="hover:text-slate-900">홈</a> / <span class="text-slate-800 font-semibold">월초 발행 캘린더</span>
+      </nav>
+      <h1 class="text-2xl sm:text-4xl font-black text-slate-900">
+        월초 발행 캘린더 · 이달의 정책 변동 소식
+      </h1>
+      <p class="text-sm sm:text-base text-slate-600 mt-2">
+        매월 초 발표되는 지자체별 할인율·구매한도 변경사항과 오픈런 시간표를 한곳에서 확인하세요.
+      </p>
+    </div>
+
+    <MonthlyCalendarView client:load regions={summaries} notices={notices} />
+  </div>
+</BaseLayout>

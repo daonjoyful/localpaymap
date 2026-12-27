@@ -1,9 +1,9 @@
 import React, { useMemo, useState } from 'react';
-import type { RegionItem } from '../lib/types';
+import type { RegionSummary } from '../lib/types';
 import { calculateLocalGiftSavings, formatManwon, formatWon } from '../lib/format';
 
 interface Props {
-  regions: RegionItem[];
+  regions: RegionSummary[];
   defaultRegionId?: string;
 }
 
@@ -14,10 +14,20 @@ const TAX_BRACKETS = [
   { label: '8,800만 ~ 1.5억 원 (35%)', rate: 0.35 },
 ];
 
+const QUICK_PICKS = [
+  { id: 'seoul-main', label: '서울사랑상품권' },
+  { id: 'busan-main', label: '부산 동백전' },
+  { id: 'gyeonggi-suwonsi', label: '수원페이' },
+  { id: 'incheon-main', label: '인천e음' },
+  { id: 'daegu-main', label: '대구로페이' },
+  { id: 'jeju-main', label: '제주 탐나는전' },
+];
+
 export default function SavingsCalculator({ regions, defaultRegionId }: Props) {
   const initialRegion =
     regions.find((r) => r.id === defaultRegionId) ||
-    regions.find((r) => r.sidoCode === 'busan') ||
+    regions.find((r) => r.id === 'busan-main') ||
+    regions.find((r) => r.id === 'seoul-main') ||
     regions[0];
 
   const [regionSearch, setRegionSearch] = useState('');
@@ -26,7 +36,7 @@ export default function SavingsCalculator({ regions, defaultRegionId }: Props) {
   const [customDiscount, setCustomDiscount] = useState<number | null>(null);
   const [customLimit, setCustomLimit] = useState<number | null>(null);
   const [taxRate, setTaxRate] = useState(0.15);
-  const [marketRatio, setMarketRatio] = useState(20); // percentage 0..100
+  const [marketRatio, setMarketRatio] = useState(20);
   const [tracked, setTracked] = useState(false);
 
   const selectedRegion = useMemo(
@@ -75,6 +85,23 @@ export default function SavingsCalculator({ regions, defaultRegionId }: Props) {
           <label className="block text-sm font-bold text-slate-900 mb-2">
             1. 사용할 지역사랑상품권 선택
           </label>
+          {/* Popular Quick Picks */}
+          <div className="flex flex-wrap gap-1.5 mb-2.5">
+            {QUICK_PICKS.filter((q) => regions.some((r) => r.id === q.id)).map((q) => (
+              <button
+                key={q.id}
+                type="button"
+                onClick={() => handleSelectRegion(q.id)}
+                className={`px-2.5 py-1 rounded-full text-xs font-bold transition ${
+                  selectedId === q.id
+                    ? 'bg-sky-600 text-white'
+                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                }`}
+              >
+                {q.label}
+              </button>
+            ))}
+          </div>
           <input
             type="text"
             value={regionSearch}

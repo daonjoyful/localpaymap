@@ -2,7 +2,7 @@
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import RegionExplorer from '../../components/RegionExplorer';
 import { getAllApps, getAllRegions } from '../../lib/store';
-import { SIDO_LIST } from '../../lib/format';
+import { SIDO_LIST, toAppSummary, toRegionSummary } from '../../lib/format';
 
 const sidoParam = Astro.params.sido || '';
 const sidoInfo = SIDO_LIST.find((s) => s.code === sidoParam);
@@ -46,6 +46,11 @@ const maxDiscount = sidoRegions.reduce((m, r) => Math.max(m, r.benefit.discountR
       </div>
     </div>
 
-    <RegionExplorer client:load regions={regions} apps={apps} initialSido={sidoInfo.code} />
+    <RegionExplorer
+      client:load
+      regions={regions.map(toRegionSummary)}
+      apps={apps.map(toAppSummary)}
+      initialSido={sidoInfo.code}
+    />
   </div>
 </BaseLayout>

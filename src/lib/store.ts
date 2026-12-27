@@ -5,6 +5,7 @@ import type {
   AppMaster,
   DailyStats,
   IndexRecord,
+  MonthlyNotice,
   RegionItem,
   SiteSettings,
   UserReport,
@@ -21,6 +22,7 @@ const KEYS = {
   INDEX_RECORDS: 'seo:index_records',
   STATS_DATES: 'stats:dates',
   REPORTS: 'reports:list',
+  MONTHLY_NOTICES: 'notices:monthly',
 };
 
 export interface KvBackendStatus {
@@ -221,7 +223,7 @@ export async function upsertRegion(env: any, region: RegionItem): Promise<Region
 export async function bulkPatchRegions(
   env: any,
   ids: string[],
-  patch: { discountRate?: number; monthlyLimit?: number; budgetStatus?: 'active' | 'low' | 'exhausted' }
+  patch: { discountRate?: number; monthlyLimit?: number; budgetStatus?: 'active' | 'low' | 'exhausted'; verifiedMonth?: string }
 ): Promise<number> {
   const all = await getAllRegions(env, true);
   const overrides = await kvGetJson<RegionOverridesPayload>(env, KEYS.REGION_OVERRIDES, {
@@ -241,7 +243,12 @@ export async function bulkPatchRegions(
       ...(patch.monthlyLimit !== undefined ? { monthlyLimit: patch.monthlyLimit } : {}),
       ...(patch.budgetStatus !== undefined ? { budgetStatus: patch.budgetStatus } : {}),
     };
-    const nextRegion = { ...r, benefit: nextBenefit, updatedAt: today };
+    const nextRegion = {
+      ...r,
+      benefit: nextBenefit,
+      ...(patch.verifiedMonth !== undefined ? { verifiedMonth: patch.verifiedMonth } : {}),
+      updatedAt: today,
+    };
     const isSeed = (regionsSeed as RegionItem[]).some((s) => s.id === r.id);
     if (isSeed) {
       overrides.updates[r.id] = nextRegion;
@@ -449,4 +456,91 @@ export async function updateReportStatus(
     }
   }
   return target;
+}
+
+// Monthly Policy & Open-Run Notices
+const DEFAULT_MONTHLY_NOTICES: MonthlyNotice[] = [
+  {
+    id: 'notice-monthly-openrun',
+    month: '매월 정기',
+    category: '발행일정',
+    sidoCode: 'all',
+    title: '매월 1일 오전 9시~10시 전국 지자체 정기 충전 오픈',
+    summary: '경기도 시·군, 충청·전라·경상·강원 등 전국 160여 개 지자체가 매월 1일 오전 9시(대구로페이 00:15, 세종 여민전 10:00)부터 당월 예산을 선착순 발행합니다.',
+    eventDate: '매월 1일 09:00',
+    pinned: true,
+    createdAt: '2026-12-27',
+  },
+  {
+    id: 'notice-population-bonus',
+    month: '2026-12',
+    category: '할인상향',
+    sidoCode: 'all',
+    title: '인구감소지역 83개 지자체 평시 10% · 명절 최대 15% 우대 유지',
+    summary: '행정안전부 지정 인구감소지역(강화·가평·단양·태안·담양·남해·안동·경주 등)은 일반 지자체 대비 높은 할인율과 구매한도가 적용됩니다.',
+    eventDate: '상시 적용',
+    pinned: true,
+    createdAt: '2026-12-27',
+  },
+  {
+    id: 'notice-seoul-schedule',
+    month: '2026-12',
+    category: '발행일정',
+    sidoCode: 'seoul',
+    regionId: 'seoul-main',
+    title: '서울사랑상품권 자치구별 오전 10시 선착순 발행 유의',
+    summary: '서울 25개 자치구 상품권은 자치구별 공지일 오전 10시에 서울Pay+ 앱에서 발행되며 인기 자치구(강남·송파·마포 등)는 수 분 내 조기 마감될 수 있습니다.',
+    eventDate: '자치구별 공지일 10:00',
+    createdAt: '2026-12-27',
+  },
+  {
+    id: 'notice-busan-jeju',
+    month: '2026-12',
+    category: '제도변경',
+    sidoCode: 'busan',
+    regionId: 'busan-main',
+    title: '부산 동백전 · 제주 탐나는전 연매출 구간별 차등 캐시백 운영',
+    summary: '가맹점 연매출 규모에 따라 캐시백 적립률이 차등 적용되며, 예산 소진 전까지 상시 충전·결제 가능합니다.',
+    eventDate: '상시 운영',
+    createdAt: '2026-12-27',
+  },
+  {
+    id: 'notice-onnuri-alt',
+    month: '2026-12',
+    category: '명절특판',
+    sidoCode: 'all',
+    title: '우리 동네 예산 소진 시 대안: 디지털 온누리상품권 10% 상시 할인',
+    summary: '지역사랑상품권 당월 예산이 소진됐다면 전국 전통시장·상점가에서 쓸 수 있는 디지털 온누리상품권(카드/모바일 10% 할인 + 40% 소득공제)을 함께 활용해 보세요.',
+    linkUrl: '/guide#onnuri',
+    createdAt: '2026-12-27',
+  },
+];
+
+export async function getMonthlyNotices(env?: any): Promise<MonthlyNotice[]> {
+  const stored = await kvGetJson<MonthlyNotice[] | null>(env, KEYS.MONTHLY_NOTICES, null);
+  const list = stored ?? DEFAULT_MONTHLY_NOTICES;
+  return [...list].sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) || b.createdAt.localeCompare(a.createdAt));
+}
+
+export async function upsertMonthlyNotice(env: any, notice: MonthlyNotice): Promise<MonthlyNotice> {
+  const list = await getMonthlyNotices(env);
+  const item: MonthlyNotice = {
+    ...notice,
+    id: notice.id || `notice_${Date.now().toString(36)}`,
+    createdAt: notice.createdAt || new Date().toISOString().slice(0, 10),
+  };
+  const idx = list.findIndex((n) => n.id === item.id);
+  if (idx >= 0) list[idx] = item;
+  else list.unshift(item);
+  await kvPutJson(env, KEYS.MONTHLY_NOTICES, list.slice(0, 100));
+  return item;
+}
+
+export async function deleteMonthlyNotice(env: any, id: string): Promise<void> {
+  const list = await getMonthlyNotices(env);
+  await kvPutJson(
+    env,
+    KEYS.MONTHLY_NOTICES,
+    list.filter((n) => n.id !== id)
+  );
 }

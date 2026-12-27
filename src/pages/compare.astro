@@ -2,6 +2,7 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import RegionCompareRanking from '../components/RegionCompareRanking';
 import { getAllApps, getAllRegions } from '../lib/store';
+import { toAppSummary, toRegionSummary } from '../lib/format';
 
 const env = Astro.locals.runtime?.env;
 const [regions, apps] = await Promise.all([getAllRegions(env, false), getAllApps(env)]);
@@ -24,6 +25,6 @@ const [regions, apps] = await Promise.all([getAllRegions(env, false), getAllApps
       </p>
     </div>
 
-    <RegionCompareRanking client:load regions={regions} apps={apps} />
+    <RegionCompareRanking client:load regions={regions.map(toRegionSummary)} apps={apps.map(toAppSummary)} />
   </div>
 </BaseLayout>
