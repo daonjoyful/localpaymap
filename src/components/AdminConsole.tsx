@@ -586,6 +586,28 @@ export default function AdminConsole() {
     });
   };
 
+  const live30m = useMemo(() => {
+    const cutoff = Date.now() - 30 * 60 * 1000;
+    const recent = (data?.visitLogs || []).filter((v) => new Date(v.ts).getTime() >= cutoff);
+    const byPath: Record<string, { path: string; title: string; count: number }> = {};
+    for (const v of recent) {
+      if (!byPath[v.path]) byPath[v.path] = { path: v.path, title: v.title, count: 0 };
+      byPath[v.path].count += 1;
+    }
+    return {
+      total: recent.length,
+      pages: Object.values(byPath).sort((a, b) => b.count - a.count),
+    };
+  }, [data]);
+
+  const sourceCounts = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const v of data?.visitLogs || []) {
+      map[v.source] = (map[v.source] || 0) + 1;
+    }
+    return map;
+  }, [data]);
+
   if (loading || !data || !analytics || !settingsDraft) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-100">
@@ -745,28 +767,6 @@ export default function AdminConsole() {
       notify('보고서 저장 실패', 'err');
     }
   };
-
-  const live30m = useMemo(() => {
-    const cutoff = Date.now() - 30 * 60 * 1000;
-    const recent = (data?.visitLogs || []).filter((v) => new Date(v.ts).getTime() >= cutoff);
-    const byPath: Record<string, { path: string; title: string; count: number }> = {};
-    for (const v of recent) {
-      if (!byPath[v.path]) byPath[v.path] = { path: v.path, title: v.title, count: 0 };
-      byPath[v.path].count += 1;
-    }
-    return {
-      total: recent.length,
-      pages: Object.values(byPath).sort((a, b) => b.count - a.count),
-    };
-  }, [data]);
-
-  const sourceCounts = useMemo(() => {
-    const map: Record<string, number> = {};
-    for (const v of data?.visitLogs || []) {
-      map[v.source] = (map[v.source] || 0) + 1;
-    }
-    return map;
-  }, [data]);
 
   const navItems: { key: TabKey; label: string; badge?: number }[] = [
     { key: 'dashboard', label: '대시보드' },
