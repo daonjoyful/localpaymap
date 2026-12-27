@@ -74,7 +74,7 @@ export function getDefaultSiteSettings(env?: any): SiteSettings {
     announcementBanner: '2026년 전국 지역사랑상품권 할인율·구매한도 및 연말정산 소득공제 계산기를 한눈에 확인하세요!',
     announcementActive: true,
     ga4Id: '',
-    naverAnalyticsId: '',
+    naverAnalyticsId: '91cc9e6654ee08',
     naverVerification: 'ab6ae473f25a5b53eceb93d15d0ffa1d60ea29f7',
     googleVerification: '1wyc8Kxtpk_8p77Kfy38G-s56wwyvZ6aFO3PZ1v41I4',
     adsenseId: 'ca-pub-8620125805201461',
