@@ -1,0 +1,48 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getAllArticles } from '../../lib/store';
+
+const articles = await getAllArticles(Astro.locals.runtime?.env, false);
+---
+
+<BaseLayout
+  title="지역사랑상품권 꿀팁 · 월초 정책 · 소득공제 가이드 글 모음"
+  description="매월 1일 충전 오픈런 꿀팁, 연말정산 소득공제 30%·40% 신청법, 연매출 30억 제한 프랜차이즈 OX, 환불 규정, 온누리상품권 비교 등 실전 가이드."
+>
+  <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-8">
+    <header>
+      <nav class="text-xs text-slate-500 mb-2">
+        <a href="/" class="hover:text-slate-900">홈</a> / <span class="text-slate-800 font-semibold">가이드 글</span>
+      </nav>
+      <h1 class="text-2xl sm:text-4xl font-black text-slate-900">지역사랑상품권 실전 가이드 · 정책 글</h1>
+      <p class="text-sm sm:text-base text-slate-600 mt-2">
+        월초 오픈런, 소득공제, 가맹점 사용 제한, 환불 규정, 여행 활용법까지 꼭 알아야 할 핵심 정보를 정리했습니다.
+      </p>
+    </header>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+      {articles.map((art) => (
+        <a
+          href={`/articles/${art.slug}`}
+          class="group bg-white rounded-2xl border border-slate-200 hover:border-sky-400 hover:shadow-md p-6 flex flex-col justify-between gap-4 transition"
+        >
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <span class="px-2.5 py-0.5 rounded-md bg-sky-50 text-sky-700 text-xs font-bold">
+                {art.category}
+              </span>
+              <span class="text-xs text-slate-400">{art.updatedAt}</span>
+            </div>
+            <h2 class="font-extrabold text-lg text-slate-900 group-hover:text-sky-700 leading-snug transition">
+              {art.title}
+            </h2>
+            <p class="text-xs sm:text-sm text-slate-600 mt-2 leading-relaxed line-clamp-3">
+              {art.summary}
+            </p>
+          </div>
+          <span class="text-xs font-bold text-sky-600">자세히 읽기 →</span>
+        </a>
+      ))}
+    </div>
+  </div>
+</BaseLayout>

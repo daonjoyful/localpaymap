@@ -1,16 +1,46 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import type {
   AppMaster,
+  ArticleItem,
   DailyStats,
   IndexRecord,
   MonthlyNotice,
+  NaverSearchReport,
+  NaverSearchRow,
   RegionItem,
   SiteSettings,
   UserReport,
+  VisitLogEntry,
+  VisitSource,
 } from '../lib/types';
 import { SIDO_LIST, formatManwon, getBudgetStatusMeta } from '../lib/format';
 
-type TabKey = 'dashboard' | 'notices' | 'indexing' | 'analytics' | 'regions' | 'apps' | 'settings';
+type TabKey =
+  | 'dashboard'
+  | 'visits'
+  | 'articles'
+  | 'notices'
+  | 'indexing'
+  | 'analytics'
+  | 'regions'
+  | 'apps'
+  | 'settings';
+
+const SOURCE_LABELS: Record<VisitSource, { label: string; color: string }> = {
+  'naver-search': { label: '네이버 검색', color: 'bg-emerald-100 text-emerald-800' },
+  'naver-other': { label: '네이버 기타', color: 'bg-emerald-50 text-emerald-700' },
+  google: { label: '구글', color: 'bg-sky-100 text-sky-800' },
+  daum: { label: '다음·카카오', color: 'bg-amber-100 text-amber-800' },
+  bing: { label: '빙(Bing)', color: 'bg-cyan-100 text-cyan-800' },
+  nate: { label: '네이트', color: 'bg-rose-100 text-rose-800' },
+  chatgpt: { label: 'ChatGPT (AI)', color: 'bg-violet-100 text-violet-800' },
+  gemini: { label: 'Gemini (AI)', color: 'bg-indigo-100 text-indigo-800' },
+  claude: { label: 'Claude (AI)', color: 'bg-orange-100 text-orange-800' },
+  perplexity: { label: 'Perplexity (AI)', color: 'bg-teal-100 text-teal-800' },
+  internal: { label: '사이트 내부', color: 'bg-slate-100 text-slate-600' },
+  direct: { label: '직접·출처미확인', color: 'bg-slate-100 text-slate-500' },
+  other: { label: '기타 외부', color: 'bg-slate-100 text-slate-700' },
+};
 
 interface OverviewResponse {
   user: string;
@@ -22,6 +52,9 @@ interface OverviewResponse {
   stats: DailyStats[];
   reports: UserReport[];
   monthlyNotices: MonthlyNotice[];
+  visitLogs: VisitLogEntry[];
+  articles: ArticleItem[];
+  naverReport: NaverSearchReport | null;
 }
 
 export default function AdminConsole() {
@@ -70,6 +103,30 @@ export default function AdminConsole() {
   // Settings state
   const [settingsDraft, setSettingsDraft] = useState<SiteSettings | null>(null);
   const [pwForm, setPwForm] = useState({ username: 'admin', newPassword: '' });
+
+  // Individual Visit Logs filter
+  const [visitSourceFilter, setVisitSourceFilter] = useState<string>('all');
+
+  // Article CMS state
+  const emptyArticle = (): ArticleItem => ({
+    id: '',
+    slug: '',
+    title: '',
+    summary: '',
+    category: '월초발행',
+    sidoCode: 'all',
+    content: '',
+    status: 'draft',
+    publishedAt: new Date().toISOString().slice(0, 10),
+    updatedAt: new Date().toISOString().slice(0, 10),
+  });
+  const [articleDraft, setArticleDraft] = useState<ArticleItem>(emptyArticle);
+
+  // Naver Search Advisor paste analyzer state
+  const [naverBaseDate, setNaverBaseDate] = useState(new Date().toISOString().slice(0, 10));
+  const [naverRangeDays, setNaverRangeDays] = useState(30);
+  const [naverQueriesText, setNaverQueriesText] = useState('');
+  const [naverPagesText, setNaverPagesText] = useState('');
 
   const notify = (msg: string, type: 'ok' | 'err' = 'ok') => {
     setToast({ msg, type });
@@ -188,14 +245,32 @@ export default function AdminConsole() {
     const base = [
       { path: '/', label: '메인 홈', type: '핵심', regionId: '', noindex: false },
       { path: '/regions', label: '전국 상품권 목록', type: '핵심', regionId: '', noindex: false },
+      { path: '/all', label: '전체 색인 허브 (/all)', type: '핵심', regionId: '', noindex: false },
       { path: '/calendar', label: '월초 발행 캘린더 · 소식', type: '핵심', regionId: '', noindex: false },
       { path: '/compare', label: '전국 혜택 TOP 랭킹 · 비교', type: '핵심', regionId: '', noindex: false },
       { path: '/calculator', label: '절약액 계산기', type: '핵심', regionId: '', noindex: false },
       { path: '/apps', label: '앱 설치 · 다운로드', type: '핵심', regionId: '', noindex: false },
       { path: '/travel', label: '여행객 추천 상품권', type: '핵심', regionId: '', noindex: false },
+      { path: '/articles', label: '가이드 · 정책 글 목록', type: '핵심', regionId: '', noindex: false },
       { path: '/guide', label: '완벽 이용 가이드', type: '핵심', regionId: '', noindex: false },
       { path: '/about', label: '서비스 소개', type: '핵심', regionId: '', noindex: false },
       { path: '/privacy', label: '개인정보처리방침', type: '핵심', regionId: '', noindex: false },
+      ...data.apps.map((a) => ({
+        path: `/apps/${a.id}`,
+        label: `[앱] ${a.name}`,
+        type: '앱상세',
+        regionId: '',
+        noindex: false,
+      })),
+      ...(data.articles || [])
+        .filter((a) => a.status === 'published')
+        .map((a) => ({
+          path: `/articles/${a.slug}`,
+          label: `[글] ${a.title}`,
+          type: '가이드글',
+          regionId: '',
+          noindex: false,
+        })),
       ...SIDO_LIST.map((s) => ({
         path: `/regions/${s.code}`,
         label: `${s.name} 목록`,
@@ -205,13 +280,22 @@ export default function AdminConsole() {
       })),
       ...data.regions
         .filter((r) => !r.isHidden)
-        .map((r) => ({
-          path: `/gift/${r.id}`,
-          label: `${r.sidoShort} ${r.sigungu} · ${r.name}`,
-          type: '지역상세',
-          regionId: r.id,
-          noindex: Boolean(r.seo?.noindex),
-        })),
+        .flatMap((r) => [
+          {
+            path: `/gift/${r.id}`,
+            label: `${r.sidoShort} ${r.sigungu} · ${r.name}`,
+            type: '지역상세',
+            regionId: r.id,
+            noindex: Boolean(r.seo?.noindex),
+          },
+          {
+            path: `/gift/${r.id}/merchants`,
+            label: `${r.sidoShort} ${r.sigungu} · ${r.name} 가맹점`,
+            type: '가맹점',
+            regionId: r.id,
+            noindex: Boolean(r.seo?.noindex),
+          },
+        ]),
     ];
 
     return base.map((u) => {
@@ -576,11 +660,121 @@ export default function AdminConsole() {
     }
   };
 
+  const handleSaveArticle = async (statusOverride?: 'draft' | 'published') => {
+    if (!articleDraft.title.trim()) {
+      notify('글 제목을 입력해 주세요.', 'err');
+      return;
+    }
+    const payload: ArticleItem = {
+      ...articleDraft,
+      status: statusOverride || articleDraft.status,
+    };
+    const res = await fetch('/api/admin/articles', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ article: payload }),
+    });
+    if (res.ok) {
+      notify(payload.status === 'published' ? '글이 발행되었습니다! 사이트맵에 자동 반영됩니다.' : '임시저장되었습니다.');
+      setArticleDraft(emptyArticle());
+      await fetchOverview();
+    } else {
+      notify('글 저장에 실패했습니다.', 'err');
+    }
+  };
+
+  const handleDeleteArticle = async (id: string, title: string) => {
+    if (!confirm(`정말 [${title}] 글을 삭제하시겠습니까?`)) return;
+    const res = await fetch('/api/admin/articles', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'delete', id }),
+    });
+    if (res.ok) {
+      notify('글이 삭제되었습니다.');
+      await fetchOverview();
+    }
+  };
+
+  const parseNaverLines = (raw: string, hasUrl = false): NaverSearchRow[] => {
+    return raw
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .slice(0, 30)
+      .map((line) => {
+        const cols = line.split(/\t|,/).map((c) => c.trim());
+        const label = cols[0] || '';
+        const clicks = Number((cols[1] || '0').replace(/[^0-9]/g, '')) || 0;
+        const impressions = Number((cols[2] || '0').replace(/[^0-9]/g, '')) || 0;
+        return {
+          label,
+          url: hasUrl && label.startsWith('http') ? label : undefined,
+          clicks,
+          impressions,
+        };
+      })
+      .filter((r) => r.label);
+  };
+
+  const handleSaveNaverReport = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const queries = parseNaverLines(naverQueriesText, false);
+    const pages = parseNaverLines(naverPagesText, true);
+    if (queries.length === 0 && pages.length === 0) {
+      notify('검색어 또는 페이지 목록을 붙여넣어 주세요.', 'err');
+      return;
+    }
+    const res = await fetch('/api/admin/naver-report', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        report: {
+          baseDate: naverBaseDate,
+          rangeDays: naverRangeDays,
+          savedAt: new Date().toISOString(),
+          queries,
+          pages,
+        },
+      }),
+    });
+    if (res.ok) {
+      notify('네이버 서치어드바이저 검색 실적이 저장되었습니다.');
+      await fetchOverview();
+    } else {
+      notify('보고서 저장 실패', 'err');
+    }
+  };
+
+  const live30m = useMemo(() => {
+    const cutoff = Date.now() - 30 * 60 * 1000;
+    const recent = (data?.visitLogs || []).filter((v) => new Date(v.ts).getTime() >= cutoff);
+    const byPath: Record<string, { path: string; title: string; count: number }> = {};
+    for (const v of recent) {
+      if (!byPath[v.path]) byPath[v.path] = { path: v.path, title: v.title, count: 0 };
+      byPath[v.path].count += 1;
+    }
+    return {
+      total: recent.length,
+      pages: Object.values(byPath).sort((a, b) => b.count - a.count),
+    };
+  }, [data]);
+
+  const sourceCounts = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const v of data?.visitLogs || []) {
+      map[v.source] = (map[v.source] || 0) + 1;
+    }
+    return map;
+  }, [data]);
+
   const navItems: { key: TabKey; label: string; badge?: number }[] = [
     { key: 'dashboard', label: '대시보드' },
+    { key: 'analytics', label: '방문 통계 · CTR 분석' },
+    { key: 'visits', label: '개별 유입 기록', badge: live30m.total || undefined },
+    { key: 'articles', label: '새 글 작성 · 관리', badge: data.articles?.length || 0 },
     { key: 'notices', label: '월초 공지 · 발행 소식', badge: data.monthlyNotices?.length || 0 },
     { key: 'indexing', label: '색인 · SEO 관리' },
-    { key: 'analytics', label: '통계 · 전환 분석' },
     { key: 'regions', label: '상품권 상세 관리', badge: data.regions.length },
     { key: 'apps', label: '앱 마스터 관리', badge: data.apps.length },
     { key: 'settings', label: '제보함 · 사이트 설정', badge: pendingReports.length || undefined },
@@ -779,6 +973,240 @@ export default function AdminConsole() {
                     ))}
                   </div>
                 )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ==================== INDIVIDUAL VISIT LOGS ==================== */}
+        {tab === 'visits' && (
+          <div className="space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h1 className="text-2xl font-black text-slate-900">개별 유입 기록 (최근 200건)</h1>
+                <p className="text-sm text-slate-500">
+                  네이버 검색 · 구글 · 다음 · 빙 및 AI 검색(ChatGPT·Gemini·Claude·Perplexity) 유입 출처를 실시간 분류합니다.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={fetchOverview}
+                className="px-4 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700"
+              >
+                새로고침 ↻
+              </button>
+            </div>
+
+            {/* Source Filter Chips */}
+            <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                onClick={() => setVisitSourceFilter('all')}
+                className={`px-3 py-1.5 rounded-full text-xs font-bold transition ${
+                  visitSourceFilter === 'all' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600'
+                }`}
+              >
+                전체 ({data.visitLogs?.length || 0})
+              </button>
+              {(Object.keys(SOURCE_LABELS) as VisitSource[]).map((src) => (
+                <button
+                  key={src}
+                  type="button"
+                  onClick={() => setVisitSourceFilter(src)}
+                  className={`px-3 py-1.5 rounded-full text-xs font-bold transition ${
+                    visitSourceFilter === src ? 'bg-sky-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  }`}
+                >
+                  {SOURCE_LABELS[src].label} ({sourceCounts[src] || 0})
+                </button>
+              ))}
+            </div>
+
+            <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+              {(data.visitLogs || []).filter((v) => visitSourceFilter === 'all' || v.source === visitSourceFilter).length === 0 ? (
+                <p className="p-10 text-center text-sm text-slate-400">해당 출처의 유입 기록이 아직 없습니다.</p>
+              ) : (
+                <div className="divide-y divide-slate-100">
+                  {(data.visitLogs || [])
+                    .filter((v) => visitSourceFilter === 'all' || v.source === visitSourceFilter)
+                    .map((v) => {
+                      const meta = SOURCE_LABELS[v.source] || SOURCE_LABELS.other;
+                      const kst = new Date(new Date(v.ts).getTime() + 9 * 60 * 60 * 1000)
+                        .toISOString()
+                        .slice(0, 19)
+                        .replace('T', ' ');
+                      return (
+                        <div key={v.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 hover:bg-slate-50 text-xs">
+                          <div className="min-w-0">
+                            <strong className="text-slate-900 text-sm block truncate">{v.title}</strong>
+                            <a href={v.path} target="_blank" className="text-sky-700 hover:underline">
+                              {v.path}
+                            </a>
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <span className={`px-2.5 py-1 rounded-full font-bold text-[11px] ${meta.color}`}>
+                              {meta.label}
+                            </span>
+                            <span className="text-slate-400 font-mono">{kst}</span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* ==================== ARTICLES CMS ==================== */}
+        {tab === 'articles' && (
+          <div className="space-y-6">
+            <div>
+              <h1 className="text-2xl font-black text-slate-900">새 글 작성 · 가이드 아티클 관리</h1>
+              <p className="text-sm text-slate-500">
+                월초 발행 속보, 명절 특판, 연말정산, 가맹점 꿀팁 등 롱테일 SEO 글을 작성·임시저장·발행하면 <code>/articles/[slug]</code>와 사이트맵에 즉시 반영됩니다.
+              </p>
+            </div>
+
+            <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4 text-xs">
+              <h2 className="font-bold text-sm text-slate-900">
+                {articleDraft.id ? `글 편집: ${articleDraft.title}` : '새 가이드 글 작성'}
+              </h2>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-600 mb-1">영문 주소 슬러그 (예: jan-2027-discount)</label>
+                  <input
+                    type="text"
+                    placeholder="영문 소문자·숫자·하이픈"
+                    value={articleDraft.slug}
+                    onChange={(e) => setArticleDraft({ ...articleDraft, slug: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-200"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-600 mb-1">카테고리</label>
+                  <select
+                    value={articleDraft.category}
+                    onChange={(e) => setArticleDraft({ ...articleDraft, category: e.target.value as any })}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-200"
+                  >
+                    <option value="월초발행">월초발행</option>
+                    <option value="소득공제">소득공제</option>
+                    <option value="가맹점·사용처">가맹점·사용처</option>
+                    <option value="환불·규정">환불·규정</option>
+                    <option value="여행·꿀팁">여행·꿀팁</option>
+                    <option value="온누리·대안">온누리·대안</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-600 mb-1">관련 시·도</label>
+                  <select
+                    value={articleDraft.sidoCode || 'all'}
+                    onChange={(e) => setArticleDraft({ ...articleDraft, sidoCode: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-200"
+                  >
+                    <option value="all">전국 공통</option>
+                    {SIDO_LIST.map((s) => (
+                      <option key={s.code} value={s.code}>{s.name}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="sm:col-span-3">
+                  <label className="block font-bold text-slate-600 mb-1">제목 (SEO 검색 제목)</label>
+                  <input
+                    type="text"
+                    placeholder="예: 2027년 1월 설 명절 지역사랑상품권 15% 특별할인 지역 총정리"
+                    value={articleDraft.title}
+                    onChange={(e) => setArticleDraft({ ...articleDraft, title: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-200"
+                  />
+                </div>
+                <div className="sm:col-span-3">
+                  <label className="block font-bold text-slate-600 mb-1">요약 (Meta Description)</label>
+                  <input
+                    type="text"
+                    placeholder="검색 결과에 표시될 1~2문장 핵심 요약"
+                    value={articleDraft.summary}
+                    onChange={(e) => setArticleDraft({ ...articleDraft, summary: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-200"
+                  />
+                </div>
+                <div className="sm:col-span-3">
+                  <label className="block font-bold text-slate-600 mb-1">
+                    본문 (문단 사이 빈 줄 1개, 소제목은 줄 앞에 <code>## </code> 입력)
+                  </label>
+                  <textarea
+                    rows={8}
+                    placeholder={'## 첫 번째 소제목\n본문 내용을 입력하세요.\n\n## 두 번째 소제목\n추가 내용을 입력하세요.'}
+                    value={articleDraft.content}
+                    onChange={(e) => setArticleDraft({ ...articleDraft, content: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-200 font-mono text-xs"
+                  />
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleSaveArticle('draft')}
+                  className="px-4 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold"
+                >
+                  임시저장
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSaveArticle('published')}
+                  className="px-5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold"
+                >
+                  즉시 발행
+                </button>
+                {articleDraft.id && (
+                  <button
+                    type="button"
+                    onClick={() => setArticleDraft(emptyArticle())}
+                    className="px-4 py-2 rounded-xl bg-white border border-slate-200 text-slate-600 font-bold"
+                  >
+                    새 글로 초기화
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+              <h2 className="font-bold text-slate-900 text-sm">등록된 글 목록 ({data.articles?.length || 0})</h2>
+              <div className="space-y-2.5">
+                {(data.articles || []).map((art) => (
+                  <div key={art.id} className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                    <div>
+                      <div className="flex items-center gap-1.5 mb-1">
+                        <span className={`px-2 py-0.5 rounded font-bold ${art.status === 'published' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>
+                          {art.status === 'published' ? '발행됨' : '임시저장'}
+                        </span>
+                        <span className="px-2 py-0.5 rounded bg-sky-100 text-sky-800 font-bold">{art.category}</span>
+                        <a href={`/articles/${art.slug}`} target="_blank" className="text-sky-700 hover:underline font-mono">
+                          /articles/{art.slug}
+                        </a>
+                      </div>
+                      <strong className="text-sm text-slate-900 block">{art.title}</strong>
+                      <p className="text-slate-600 mt-0.5">{art.summary}</p>
+                    </div>
+                    <div className="flex gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setArticleDraft({ ...art })}
+                        className="px-3 py-1.5 rounded-lg bg-slate-900 text-white font-bold"
+                      >
+                        편집
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteArticle(art.id, art.title)}
+                        className="px-3 py-1.5 rounded-lg bg-rose-50 text-rose-600 font-bold"
+                      >
+                        삭제
+                      </button>
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
           </div>
@@ -1166,6 +1594,47 @@ export default function AdminConsole() {
               </div>
             </div>
 
+            {/* LIVE OVERVIEW: Last 30 Minutes */}
+            <div className="bg-gradient-to-r from-slate-900 to-sky-950 text-white rounded-2xl p-5 shadow-sm space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span className="text-[11px] font-bold text-emerald-300 uppercase tracking-wider">LIVE OVERVIEW · 최근 30분 자체 집계</span>
+                  <h2 className="text-lg font-extrabold mt-0.5">
+                    최근 30분 방문 {live30m.total}건 감지
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setTab('visits')}
+                  className="px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold"
+                >
+                  개별 유입 출처·AI 로그 보기 →
+                </button>
+              </div>
+              {live30m.pages.length === 0 ? (
+                <p className="text-xs text-slate-300">최근 30분 내 신규 페이지 조회가 아직 없습니다.</p>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                  {live30m.pages.slice(0, 9).map((p, idx) => (
+                    <a
+                      key={p.path}
+                      href={p.path}
+                      target="_blank"
+                      className="rounded-xl bg-white/10 hover:bg-white/15 px-3 py-2 flex items-center justify-between gap-2 text-xs"
+                    >
+                      <span className="truncate">
+                        <strong className="text-amber-300 mr-1.5">{idx + 1}.</strong>
+                        {p.title}
+                      </span>
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-400/20 text-emerald-200 font-bold shrink-0">
+                        {p.count}회
+                      </span>
+                    </a>
+                  ))}
+                </div>
+              )}
+            </div>
+
             {/* Daily Bar Chart */}
             <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
               <h2 className="font-bold text-slate-900 mb-4">일별 페이지뷰 추이 (총 {analytics.totalViews.toLocaleString('ko-KR')} PV)</h2>
@@ -1259,6 +1728,129 @@ export default function AdminConsole() {
                   </div>
                 )}
               </div>
+            </div>
+
+            {/* Naver Search Advisor TOP 30 CTR Paste Analyzer */}
+            <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="font-extrabold text-base text-slate-900">네이버 서치어드바이저 · 검색 실적 CTR 분석기</h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    서치어드바이저에서 복사한 검색어/페이지 목록(<code>항목[탭]클릭[탭]노출</code>)을 붙여넣어 클릭률(CTR)과 TOP 30을 추적합니다.
+                  </p>
+                </div>
+                <a
+                  href="https://searchadvisor.naver.com/console/board"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-3.5 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold"
+                >
+                  서치어드바이저 열기 ↗
+                </a>
+              </div>
+
+              {data.naverReport && (
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                  <div className="space-y-2">
+                    <h3 className="text-xs font-extrabold text-slate-700">
+                      저장된 검색어 TOP {data.naverReport.queries.length} (기준일 {data.naverReport.baseDate} · {data.naverReport.rangeDays}일)
+                    </h3>
+                    {data.naverReport.queries.map((q, i) => {
+                      const ctr = q.impressions > 0 ? ((q.clicks / q.impressions) * 100).toFixed(1) : '0.0';
+                      const maxClicks = Math.max(...data.naverReport!.queries.map((x) => x.clicks), 1);
+                      const pct = Math.max(4, Math.round((q.clicks / maxClicks) * 100));
+                      return (
+                        <div key={`${q.label}-${i}`} className="text-xs bg-slate-50 rounded-lg p-2.5 space-y-1">
+                          <div className="flex justify-between gap-2">
+                            <span className="font-bold text-slate-800 truncate">{i + 1}. {q.label}</span>
+                            <span className="text-slate-600 shrink-0">
+                              클릭 <strong>{q.clicks}</strong> · 노출 {q.impressions} · <strong className="text-emerald-700">CTR {ctr}%</strong>
+                            </span>
+                          </div>
+                          <div className="h-1.5 rounded-full bg-slate-200 overflow-hidden">
+                            <div className="h-full bg-emerald-500 rounded-full" style={{ width: `${pct}%` }} />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div className="space-y-2">
+                    <h3 className="text-xs font-extrabold text-slate-700">
+                      저장된 검색 페이지 TOP {data.naverReport.pages.length}
+                    </h3>
+                    {data.naverReport.pages.map((p, i) => {
+                      const ctr = p.impressions > 0 ? ((p.clicks / p.impressions) * 100).toFixed(1) : '0.0';
+                      const maxClicks = Math.max(...data.naverReport!.pages.map((x) => x.clicks), 1);
+                      const pct = Math.max(4, Math.round((p.clicks / maxClicks) * 100));
+                      return (
+                        <div key={`${p.label}-${i}`} className="text-xs bg-slate-50 rounded-lg p-2.5 space-y-1">
+                          <div className="flex justify-between gap-2">
+                            <span className="font-bold text-slate-800 truncate">{i + 1}. {p.label}</span>
+                            <span className="text-slate-600 shrink-0">
+                              클릭 <strong>{p.clicks}</strong> · 노출 {p.impressions} · <strong className="text-sky-700">CTR {ctr}%</strong>
+                            </span>
+                          </div>
+                          <div className="h-1.5 rounded-full bg-slate-200 overflow-hidden">
+                            <div className="h-full bg-sky-500 rounded-full" style={{ width: `${pct}%` }} />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              <form onSubmit={handleSaveNaverReport} className="pt-4 border-t border-slate-100 space-y-3 text-xs">
+                <div className="flex flex-wrap gap-3">
+                  <div>
+                    <label className="block font-bold text-slate-600 mb-1">기준일</label>
+                    <input
+                      type="date"
+                      value={naverBaseDate}
+                      onChange={(e) => setNaverBaseDate(e.target.value)}
+                      className="px-3 py-1.5 rounded-lg border border-slate-200"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-600 mb-1">기간(일)</label>
+                    <select
+                      value={naverRangeDays}
+                      onChange={(e) => setNaverRangeDays(Number(e.target.value))}
+                      className="px-3 py-1.5 rounded-lg border border-slate-200"
+                    >
+                      <option value={7}>7일</option>
+                      <option value={30}>30일</option>
+                      <option value={90}>90일</option>
+                    </select>
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-bold text-slate-600 mb-1">검색어 목록 (검색어, 클릭, 노출 — 탭/쉼표 구분)</label>
+                    <textarea
+                      rows={4}
+                      value={naverQueriesText}
+                      onChange={(e) => setNaverQueriesText(e.target.value)}
+                      placeholder={'수원페이 가맹점\t25\t120\n동백전 앱 설치\t18\t90'}
+                      className="w-full px-3 py-2 rounded-lg border border-slate-200 font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-600 mb-1">페이지 목록 (페이지 주소, 클릭, 노출 — 탭/쉼표 구분)</label>
+                    <textarea
+                      rows={4}
+                      value={naverPagesText}
+                      onChange={(e) => setNaverPagesText(e.target.value)}
+                      placeholder={'https://localpay.fairy93.com/gift/busan-main\t45\t620'}
+                      className="w-full px-3 py-2 rounded-lg border border-slate-200 font-mono"
+                    />
+                  </div>
+                </div>
+                <button type="submit" className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold">
+                  네이버 검색 실적 보고서 저장
+                </button>
+              </form>
             </div>
           </div>
         )}
@@ -1600,6 +2192,16 @@ export default function AdminConsole() {
                     value={settingsDraft.ga4Id}
                     onChange={(e) => setSettingsDraft({ ...settingsDraft, ga4Id: e.target.value })}
                     placeholder="G-XXXXXXXXXX"
+                    className="w-full px-3 py-2.5 rounded-xl border border-slate-200"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">네이버 애널리틱스 발급 ID (wcslog)</label>
+                  <input
+                    type="text"
+                    value={settingsDraft.naverAnalyticsId || ''}
+                    onChange={(e) => setSettingsDraft({ ...settingsDraft, naverAnalyticsId: e.target.value })}
+                    placeholder="s_xxxxxxxxxxxx 또는 15자리 발급 ID"
                     className="w-full px-3 py-2.5 rounded-xl border border-slate-200"
                   />
                 </div>

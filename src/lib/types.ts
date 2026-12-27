@@ -137,6 +137,7 @@ export interface SiteSettings {
   announcementBanner: string;
   announcementActive: boolean;
   ga4Id: string;
+  naverAnalyticsId: string;
   naverVerification: string;
   googleVerification: string;
   adsenseId: string;
@@ -144,6 +145,58 @@ export interface SiteSettings {
   publicDataApiKey: string;
   contactEmail: string;
   updatedAt: string;
+}
+
+export type VisitSource =
+  | 'naver-search'
+  | 'naver-other'
+  | 'google'
+  | 'daum'
+  | 'bing'
+  | 'nate'
+  | 'chatgpt'
+  | 'gemini'
+  | 'claude'
+  | 'perplexity'
+  | 'internal'
+  | 'direct'
+  | 'other';
+
+export interface VisitLogEntry {
+  id: string;
+  ts: string; // ISO timestamp
+  path: string;
+  title: string;
+  source: VisitSource;
+}
+
+export interface ArticleItem {
+  id: string;
+  slug: string;
+  title: string;
+  summary: string;
+  category: '월초발행' | '소득공제' | '가맹점·사용처' | '환불·규정' | '여행·꿀팁' | '온누리·대안';
+  sidoCode?: string;
+  content: string; // double-newline separated paragraphs / ## headings
+  status: 'published' | 'draft';
+  publishedAt: string;
+  updatedAt: string;
+  isSeed?: boolean;
+}
+
+export interface NaverSearchRow {
+  label: string;
+  url?: string;
+  clicks: number;
+  impressions: number;
+}
+
+export interface NaverSearchReport {
+  baseDate: string;
+  rangeDays: number;
+  savedAt: string;
+  queries: NaverSearchRow[];
+  pages: NaverSearchRow[];
 }
 
 export interface IndexRecord {

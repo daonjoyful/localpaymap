@@ -37,8 +37,7 @@ const navLinks = [
   { href: '/compare', label: '혜택 랭킹·비교' },
   { href: '/calculator', label: '절약 계산기' },
   { href: '/apps', label: '앱 설치' },
-  { href: '/travel', label: '여행 상품권' },
-  { href: '/guide', label: '이용 가이드' },
+  { href: '/articles', label: '가이드 글' },
 ];
 ---
 
@@ -81,6 +80,17 @@ const navLinks = [
           function gtag(){dataLayer.push(arguments);}
           gtag('js', new Date());
           gtag('config', ga4Id);
+        </script>
+      </>
+    )}
+
+    {settings.naverAnalyticsId && (
+      <>
+        <script is:inline src="//wcs.naver.net/wcslog.js"></script>
+        <script is:inline define:vars={{ naverAnalyticsId: settings.naverAnalyticsId }}>
+          if (!window.wcs_add) window.wcs_add = {};
+          window.wcs_add['wa'] = naverAnalyticsId;
+          if (window.wcs) { window.wcs_do(); }
         </script>
       </>
     )}
@@ -212,6 +222,8 @@ const navLinks = [
           <h3 class="text-white font-semibold text-sm mb-3">이용 안내 및 정책</h3>
           <ul class="space-y-2 text-sm text-slate-400">
             <li><a href="/guide" class="hover:text-white transition">완벽 이용 가이드 (환불·온누리 비교)</a></li>
+            <li><a href="/articles" class="hover:text-white transition">지역화폐 꿀팁·정책 글 모음</a></li>
+            <li><a href="/all" class="hover:text-white transition">전국 전체 색인 목록 (/all)</a></li>
             <li><a href="/about" class="hover:text-white transition">서비스 소개 및 데이터 출처</a></li>
             <li><a href="/privacy" class="hover:text-white transition">개인정보처리방침</a></li>
             <li><a href="https://www.laiis.go.kr/lips/mlo/lcl/localGiftList.do" target="_blank" rel="noopener noreferrer" class="hover:text-white transition">행정안전부 내고장알리미 ↗</a></li>
@@ -228,13 +240,24 @@ const navLinks = [
       </div>
     </footer>
 
-    <!-- Lightweight First-Party Analytics Beacon -->
+    <!-- Lightweight First-Party Analytics + Referrer / AI Source Beacon -->
     <script is:inline define:vars={{ trackRegionId }}>
       (function () {
         if (window.location.pathname.startsWith('/admin')) return;
         const payload = trackRegionId
-          ? { type: 'region_view', regionId: trackRegionId }
-          : { type: 'pageview' };
+          ? {
+              type: 'region_view',
+              regionId: trackRegionId,
+              path: window.location.pathname,
+              title: document.title.split('|')[0].trim(),
+              referrer: document.referrer || '',
+            }
+          : {
+              type: 'pageview',
+              path: window.location.pathname,
+              title: document.title.split('|')[0].trim(),
+              referrer: document.referrer || '',
+            };
         try {
           if (navigator.sendBeacon) {
             navigator.sendBeacon('/api/track', new Blob([JSON.stringify(payload)], { type: 'application/json' }));

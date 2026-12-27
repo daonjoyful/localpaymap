@@ -1,0 +1,81 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { getAllApps, getAllArticles, getAllRegions } from '../lib/store';
+import { SIDO_LIST } from '../lib/format';
+
+const env = Astro.locals.runtime?.env;
+const [regions, apps, articles] = await Promise.all([
+  getAllRegions(env, false),
+  getAllApps(env),
+  getAllArticles(env, false),
+]);
+---
+
+<BaseLayout
+  title="전국 지역사랑상품권 전체 색인 목록 (196개 지자체 · 18개 앱)"
+  description="전국 17개 시·도 196개 지역사랑상품권 상세, 가맹점 조회, 18개 공식 앱 설치 가이드 및 정책 아티클 전체 색인 허브."
+>
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-10">
+    <header>
+      <h1 class="text-2xl sm:text-3xl font-black text-slate-900">전국 지역사랑상품권 전체 목록 (/all)</h1>
+      <p class="text-sm text-slate-600 mt-1">
+        전국 {regions.length}개 상품권 혜택·가맹점, {apps.length}개 공식 앱, {articles.length}편의 가이드를 한 페이지에서 바로 이동할 수 있습니다.
+      </p>
+    </header>
+
+    <!-- Apps Index -->
+    <section class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-3">
+      <h2 class="text-lg font-extrabold text-slate-900">전국 공식 앱 설치 페이지 ({apps.length}종)</h2>
+      <div class="flex flex-wrap gap-2 text-xs">
+        {apps.map((a) => (
+          <a href={`/apps/${a.id}`} class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-sky-100 text-slate-800 hover:text-sky-800 font-semibold transition">
+            {a.name}
+          </a>
+        ))}
+      </div>
+    </section>
+
+    <!-- Articles Index -->
+    <section class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-3">
+      <h2 class="text-lg font-extrabold text-slate-900">실전 이용 가이드 · 정책 글 ({articles.length}편)</h2>
+      <ul class="grid grid-cols-1 md:grid-cols-2 gap-2 text-sm">
+        {articles.map((art) => (
+          <li>
+            <a href={`/articles/${art.slug}`} class="text-sky-700 hover:underline font-semibold">
+              [{art.category}] {art.title}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+
+    <!-- 17 Sido Complete Region + Merchant Links -->
+    <div class="space-y-6">
+      {SIDO_LIST.map((s) => {
+        const list = regions.filter((r) => r.sidoCode === s.code);
+        return (
+          <section class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+            <div class="flex items-center justify-between mb-3 pb-2 border-b border-slate-100">
+              <h2 class="text-base font-extrabold text-slate-900">
+                <a href={`/regions/${s.code}`} class="hover:text-sky-700">{s.name} ({list.length})</a>
+              </h2>
+              <a href={`/regions/${s.code}`} class="text-xs font-bold text-sky-600 hover:underline">시·도 페이지 →</a>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs">
+              {list.map((r) => (
+                <div class="flex items-center justify-between gap-2 p-2 rounded-lg bg-slate-50">
+                  <a href={`/gift/${r.id}`} class="font-bold text-slate-800 hover:text-sky-700 truncate">
+                    {r.sigungu} {r.name} ({r.benefit.discountRate}%)
+                  </a>
+                  <a href={`/gift/${r.id}/merchants`} class="text-teal-700 hover:underline font-semibold shrink-0">
+                    가맹점
+                  </a>
+                </div>
+              ))}
+            </div>
+          </section>
+        );
+      })}
+    </div>
+  </div>
+</BaseLayout>

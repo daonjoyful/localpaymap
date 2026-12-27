@@ -57,10 +57,15 @@ for (const r of regions) {
                 </div>
                 <div>
                   <div class="flex flex-wrap items-center gap-2">
-                    <h2 class="text-xl font-extrabold text-slate-900">{app.name}</h2>
+                    <h2 class="text-xl font-extrabold text-slate-900">
+                      <a href={`/apps/${app.id}`} class="hover:text-sky-700 transition">{app.name}</a>
+                    </h2>
                     <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-xs font-bold">
                       {supported.length}개 지자체 지원
                     </span>
+                    <a href={`/apps/${app.id}`} class="text-xs font-bold text-sky-600 hover:underline">
+                      상세 페이지 →
+                    </a>
                   </div>
                   <p class="text-sm text-slate-600 mt-1">{app.description}</p>
                   <p class="text-xs text-slate-400 mt-1">운영기관: {app.provider}</p>

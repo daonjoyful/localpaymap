@@ -1,0 +1,185 @@
+---
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import { getAllApps, getAllRegions, getSiteSettings } from '../../../lib/store';
+import { formatManwon } from '../../../lib/format';
+
+const id = Astro.params.id || '';
+const env = Astro.locals.runtime?.env;
+const [settings, regions, apps] = await Promise.all([
+  getSiteSettings(env),
+  getAllRegions(env, false),
+  getAllApps(env),
+]);
+
+const region = regions.find((r) => r.id === id);
+if (!region) {
+  return new Response('해당 지역 가맹점 정보를 찾을 수 없습니다.', { status: 404 });
+}
+
+const app = apps.find((a) => a.id === region.appId) || apps[0];
+const limitText = formatManwon(region.benefit.monthlyLimit).replace(/\s+/g, '');
+const siteUrl = settings.siteUrl.replace(/\/$/, '');
+
+const naverMapUrl = `https://map.naver.com/p/search/${encodeURIComponent(`${region.sigungu} ${region.name} 가맹점`)}`;
+const kakaoMapUrl = `https://map.kakao.com/?q=${encodeURIComponent(`${region.sigungu} ${region.name} 가맹점`)}`;
+
+const oxItems = [
+  { ok: true, title: '동네 음식점 · 카페 · 빵집 · 치킨집', desc: `${region.sigungu} 관내 연매출 30억 원 이하 일반 음식점·개인 카페·프랜차이즈 가맹점 대부분 결제 가능` },
+  { ok: true, title: '전통시장 · 동네마트 · 정육점 · 반찬가게', desc: '전통시장 가맹점 결제 시 연말정산 40% 소득공제 혜택까지 동시 적용' },
+  { ok: true, title: '동네 병원 · 치과 · 한의원 · 약국', desc: '대형 종합병원을 제외한 일반 동네 병·의원 및 약국 대부분 사용 가능' },
+  { ok: true, title: '학원 · 교습소 · 태권도 · 독서실 · 서점', desc: '연매출 기준 이하 관내 교육·학원비 결제 가능' },
+  { ok: true, title: '편의점(GS25·CU·세븐일레븐) · 미용실 · 주유소', desc: '개인 사업자 가맹점인 경우 사용 가능 (일부 본사 직영점·대형 주유소 제외)' },
+  { ok: false, title: '대형마트(이마트·홈플러스·롯데마트) · 백화점', desc: '소상공인 보호 법령에 따라 전국 공통 사용 제한' },
+  { ok: false, title: '스타벅스 등 본사 직영 프랜차이즈', desc: '본사 직영점은 매출 기준 초과로 결제 불가 (개인 가맹점 프랜차이즈는 가능)' },
+  { ok: false, title: '연매출 30억 원 초과 대형 사업장 · 유흥/사행성', desc: '지자체 기준 연매출 30억 초과 매장 및 유흥·사행성 업종 사용 불가' },
+];
+
+const jsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: '홈', item: `${siteUrl}/` },
+      { '@type': 'ListItem', position: 2, name: region.sidoName, item: `${siteUrl}/regions/${region.sidoCode}` },
+      { '@type': 'ListItem', position: 3, name: region.name, item: `${siteUrl}/gift/${region.id}` },
+      { '@type': 'ListItem', position: 4, name: '가맹점·사용처', item: `${siteUrl}/gift/${region.id}/merchants` },
+    ],
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: [
+      {
+        '@type': 'Question',
+        name: `${region.sigungu} ${region.name} 가맹점은 어떻게 조회하나요?`,
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: `${app.name} 앱 내 [가맹점 찾기] 메뉴 또는 네이버 지도·카카오맵에서 '${region.sigungu} ${region.name} 가맹점'을 검색해 확인할 수 있습니다.`,
+        },
+      },
+      {
+        '@type': 'Question',
+        name: `${region.name}은 대형마트나 스타벅스에서도 쓸 수 있나요?`,
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: `아니요. 대형마트, 백화점, 본사 직영 프랜차이즈(스타벅스 등), 연매출 30억 원 초과 사업장에서는 사용이 제한되며, ${region.sigungu} 관내 소상공인 가맹점에서 사용할 수 있습니다.`,
+        },
+      },
+    ],
+  },
+];
+---
+
+<BaseLayout
+  title={`${region.sigungu} ${region.name} 가맹점 조회 · 사용처 OX (${region.benefit.discountRate}% ${region.benefit.benefitType})`}
+  description={`${region.sidoShort} ${region.sigungu} ${region.name}(${region.benefit.discountRate}%, 월 ${limitText}) 사용 가능한 가맹점 조회 방법, 네이버지도·카카오맵 바로검색, 병원·학원·편의점·프랜차이즈 사용 가능 여부(OX) 안내.`}
+  keywords={`${region.name} 가맹점, ${region.sigungu} 지역화폐 사용처, ${region.name} 사용처, ${region.name} 가맹점 찾기, ${app.shortName} 가맹점`}
+  jsonLd={jsonLd}
+  trackRegionId={region.id}
+>
+  <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-8">
+    <nav class="text-xs text-slate-500 flex items-center gap-1.5 flex-wrap">
+      <a href="/" class="hover:text-slate-900">홈</a> /
+      <a href={`/regions/${region.sidoCode}`} class="hover:text-slate-900">{region.sidoName}</a> /
+      <a href={`/gift/${region.id}`} class="hover:text-slate-900">{region.name}</a> /
+      <span class="text-slate-800 font-semibold">가맹점·사용처</span>
+    </nav>
+
+    <header class="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-5">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="px-2.5 py-1 rounded-lg bg-teal-600 text-white text-xs font-bold">
+          {region.sidoShort} · {region.sigungu} 가맹점 안내
+        </span>
+        <span class="px-2.5 py-1 rounded-full bg-sky-50 text-sky-700 text-xs font-bold">
+          {region.benefit.discountRate}% {region.benefit.benefitType} · 월 {limitText} 한도
+        </span>
+      </div>
+
+      <div>
+        <h1 class="text-2xl sm:text-4xl font-black text-slate-900 leading-tight">
+          {region.sigungu} {region.name} 가맹점 조회 · 사용처 총정리
+        </h1>
+        <p class="text-sm sm:text-base text-slate-600 mt-2 leading-relaxed">
+          {region.merchants.summary}에서 사용할 수 있습니다. 방문 전 아래 지도 바로검색 또는 <strong>{app.shortName}</strong> 앱에서 정확한 가맹 여부를 확인하세요.
+        </p>
+      </div>
+
+      <div class="flex flex-wrap gap-2.5">
+        <a
+          href={naverMapUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-sm transition"
+        >
+          네이버 지도에서 가맹점 검색 ↗
+        </a>
+        <a
+          href={kakaoMapUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="px-5 py-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-sm font-bold shadow-sm transition"
+        >
+          카카오맵에서 가맹점 검색 ↗
+        </a>
+        <a
+          href={region.merchants.merchantSearchUrl || region.officialUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="px-5 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold shadow-sm transition"
+        >
+          지자체 공식 안내 ↗
+        </a>
+      </div>
+
+      <div class="rounded-xl bg-teal-50/70 border border-teal-200/80 p-4 text-xs sm:text-sm text-teal-900">
+        <strong>{app.shortName} 앱 내 가맹점 찾는 법:</strong> {region.merchants.merchantSearchTip}
+      </div>
+    </header>
+
+    <!-- Allowed vs Restricted OX Cards -->
+    <section class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+      <h2 class="text-xl font-extrabold text-slate-900">업종별 사용 가능 여부 (OX 한눈에 보기)</h2>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        {oxItems.map((item) => (
+          <div
+            class:list={[
+              'rounded-xl p-4 border',
+              item.ok ? 'bg-emerald-50/50 border-emerald-200/80' : 'bg-rose-50/50 border-rose-200/80',
+            ]}
+          >
+            <div class="flex items-center gap-2 font-bold text-sm">
+              <span
+                class:list={[
+                  'px-2 py-0.5 rounded text-[11px] font-black text-white',
+                  item.ok ? 'bg-emerald-600' : 'bg-rose-600',
+                ]}
+              >
+                {item.ok ? 'O 가능' : 'X 불가'}
+              </span>
+              <span class="text-slate-900">{item.title}</span>
+            </div>
+            <p class="text-xs text-slate-600 mt-1.5 leading-relaxed">{item.desc}</p>
+          </div>
+        ))}
+      </div>
+    </section>
+
+    <!-- Backlinks to Region Detail & App Page -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <a
+        href={`/gift/${region.id}`}
+        class="bg-white rounded-2xl border border-slate-200 hover:border-sky-400 p-5 shadow-sm transition"
+      >
+        <span class="text-xs font-bold text-sky-600 block mb-1">할인율 · 구매한도 · 절약 계산</span>
+        <strong class="text-base font-extrabold text-slate-900">{region.name} 전체 혜택 & 이용방법 보기 →</strong>
+      </a>
+      <a
+        href={`/apps/${app.id}`}
+        class="bg-white rounded-2xl border border-slate-200 hover:border-indigo-400 p-5 shadow-sm transition"
+      >
+        <span class="text-xs font-bold text-indigo-600 block mb-1">공식 스토어 다운로드</span>
+        <strong class="text-base font-extrabold text-slate-900">{app.name} 설치·충전 방법 보기 →</strong>
+      </a>
+    </section>
+  </div>
+</BaseLayout>

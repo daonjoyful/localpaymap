@@ -2,13 +2,16 @@ import type { APIRoute } from 'astro';
 import { verifyAdminSession } from '../../../lib/auth';
 import {
   getAllApps,
+  getAllArticles,
   getAllRegions,
   getIndexRecords,
   getKvBackend,
   getMonthlyNotices,
+  getNaverSearchReport,
   getRecentStats,
   getReports,
   getSiteSettings,
+  getVisitLogs,
 } from '../../../lib/store';
 
 export const GET: APIRoute = async ({ request, locals }) => {
@@ -18,15 +21,19 @@ export const GET: APIRoute = async ({ request, locals }) => {
     return new Response(JSON.stringify({ error: 'Unauthorized' }), { status: 401 });
   }
 
-  const [settings, regions, apps, indexRecords, stats, reports, monthlyNotices] = await Promise.all([
-    getSiteSettings(env),
-    getAllRegions(env, true),
-    getAllApps(env),
-    getIndexRecords(env),
-    getRecentStats(env, 30),
-    getReports(env),
-    getMonthlyNotices(env),
-  ]);
+  const [settings, regions, apps, indexRecords, stats, reports, monthlyNotices, visitLogs, articles, naverReport] =
+    await Promise.all([
+      getSiteSettings(env),
+      getAllRegions(env, true),
+      getAllApps(env),
+      getIndexRecords(env),
+      getRecentStats(env, 30),
+      getReports(env),
+      getMonthlyNotices(env),
+      getVisitLogs(env),
+      getAllArticles(env, true),
+      getNaverSearchReport(env),
+    ]);
 
   const { status: kvStatus } = getKvBackend(env);
 
@@ -41,6 +48,9 @@ export const GET: APIRoute = async ({ request, locals }) => {
       stats,
       reports,
       monthlyNotices,
+      visitLogs,
+      articles,
+      naverReport,
     }),
     { headers: { 'Content-Type': 'application/json' } }
   );

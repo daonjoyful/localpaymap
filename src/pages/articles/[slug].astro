@@ -1,0 +1,90 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getAllArticles, getArticleBySlug, getSiteSettings } from '../../lib/store';
+
+const slug = Astro.params.slug || '';
+const env = Astro.locals.runtime?.env;
+const [settings, article, allArticles] = await Promise.all([
+  getSiteSettings(env),
+  getArticleBySlug(env, slug),
+  getAllArticles(env, false),
+]);
+
+if (!article) {
+  return new Response('글을 찾을 수 없습니다.', { status: 404 });
+}
+
+const related = allArticles.filter((a) => a.slug !== article.slug).slice(0, 3);
+const blocks = article.content
+  .split(/\n\s*\n/)
+  .map((b) => b.trim())
+  .filter(Boolean);
+
+const siteUrl = settings.siteUrl.replace(/\/$/, '');
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'Article',
+  headline: article.title,
+  description: article.summary,
+  datePublished: article.publishedAt,
+  dateModified: article.updatedAt,
+  author: { '@type': 'Organization', name: settings.siteName },
+  publisher: { '@type': 'Organization', name: settings.siteName },
+  mainEntityOfPage: `${siteUrl}/articles/${article.slug}`,
+};
+---
+
+<BaseLayout title={article.title} description={article.summary} jsonLd={jsonLd}>
+  <article class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-8">
+    <nav class="text-xs text-slate-500 flex items-center gap-1.5">
+      <a href="/" class="hover:text-slate-900">홈</a> /
+      <a href="/articles" class="hover:text-slate-900">가이드 글</a> /
+      <span class="text-slate-800 font-semibold">{article.category}</span>
+    </nav>
+
+    <header class="space-y-3 border-b border-slate-200 pb-6">
+      <div class="flex items-center gap-2 text-xs">
+        <span class="px-2.5 py-1 rounded-full bg-sky-100 text-sky-800 font-bold">{article.category}</span>
+        <span class="text-slate-400">최종 수정일: {article.updatedAt}</span>
+      </div>
+      <h1 class="text-2xl sm:text-4xl font-black text-slate-900 leading-tight">{article.title}</h1>
+      <p class="text-sm sm:text-base text-slate-600 leading-relaxed">{article.summary}</p>
+    </header>
+
+    <div class="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-5 text-slate-700 leading-relaxed">
+      {blocks.map((block) => {
+        if (block.startsWith('## ')) {
+          return <h2 class="text-lg sm:text-xl font-extrabold text-slate-900 pt-2">{block.replace(/^##\s+/, '')}</h2>;
+        }
+        return <p class="text-sm sm:text-base whitespace-pre-line">{block}</p>;
+      })}
+    </div>
+
+    <!-- Action CTA -->
+    <div class="bg-slate-900 text-white rounded-2xl p-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+      <div>
+        <strong class="text-base font-extrabold block">우리 동네 지역사랑상품권 혜택 바로 확인하기</strong>
+        <p class="text-xs text-slate-300 mt-1">전국 196개 지자체 할인율, 가맹점, 앱 설치, 절약액 계산까지 한 번에!</p>
+      </div>
+      <div class="flex gap-2 shrink-0">
+        <a href="/regions" class="px-4 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-white text-xs font-bold">전국 목록 →</a>
+        <a href="/calculator" class="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold">절약 계산기 →</a>
+      </div>
+    </div>
+
+    <!-- Related Articles -->
+    {related.length > 0 && (
+      <section class="space-y-3">
+        <h2 class="text-lg font-extrabold text-slate-900">함께 읽으면 좋은 가이드</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          {related.map((r) => (
+            <a href={`/articles/${r.slug}`} class="bg-white rounded-xl border border-slate-200 hover:border-sky-400 p-4 transition">
+              <span class="text-[11px] font-bold text-sky-600">{r.category}</span>
+              <h3 class="font-bold text-sm text-slate-900 mt-1 line-clamp-2">{r.title}</h3>
+            </a>
+          ))}
+        </div>
+      </section>
+    )}
+  </article>
+</BaseLayout>

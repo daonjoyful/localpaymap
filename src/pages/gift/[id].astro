@@ -54,11 +54,14 @@ const jsonLd = [
     })),
   },
 ];
+const limitText = formatManwon(region.benefit.monthlyLimit).replace(/\s+/g, '');
+const ctrTitle = `${region.name} ${region.benefit.discountRate}% ${region.benefit.benefitType} (월 ${limitText}) 가맹점·${app.shortName} 앱 설치`;
+const ctrDesc = `${region.sidoShort} ${region.sigungu} ${region.name} ${region.benefit.discountRate}% ${region.benefit.benefitType}(명절 최대 ${region.benefit.specialDiscountRate}%), 월 ${limitText} 구매한도. ${app.shortName} 앱 설치·가맹점 조회·소득공제 30% 안내.`;
 ---
 
 <BaseLayout
-  title={region.seo.metaTitle || `${region.name} (${region.sigungu}) 혜택·가맹점·앱 설치`}
-  description={region.seo.metaDescription}
+  title={ctrTitle}
+  description={region.seo.metaDescription || ctrDesc}
   keywords={region.seo.keywords}
   noindex={region.seo.noindex}
   jsonLd={jsonLd}
@@ -124,7 +127,9 @@ const jsonLd = [
           <h1 class="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">{region.name}</h1>
           <p class="text-sm text-slate-600 mt-2">
             발행형태: <strong class="text-slate-900">{region.types.join(' · ')}</strong> · 운영앱:{' '}
-            <a href="#app-download" class="text-sky-700 font-bold hover:underline">{app.name}</a>
+            <a href={`/apps/${app.id}`} class="text-sky-700 font-bold hover:underline">{app.name}</a>
+            {' · '}
+            <a href={`/gift/${region.id}/merchants`} class="text-teal-700 font-bold hover:underline">가맹점 전용 안내 →</a>
           </p>
         </div>
         <div class="flex flex-wrap gap-2">
