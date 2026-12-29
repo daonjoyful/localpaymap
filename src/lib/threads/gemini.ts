@@ -47,6 +47,13 @@ function collectAllowedNumbers(sourceData: ThreadsPostSourceData): Set<string> {
     addNum(r.maxMonthlySavings);
   }
   for (const part of extractNumbers(sourceData.verifiedDate || '')) allowed.add(part);
+  if (sourceData.verifiedDate && /^\d{4}-\d{2}-\d{2}$/.test(sourceData.verifiedDate)) {
+    const [vy, vm, vd] = sourceData.verifiedDate.split('-');
+    allowed.add(`${vy}.${vm}`);
+    allowed.add(`${vy}.${Number(vm)}`);
+    allowed.add(`${vm}.${vd}`);
+    allowed.add(`${Number(vm)}.${Number(vd)}`);
+  }
   for (const part of extractNumbers(sourceData.issueSchedule || '')) allowed.add(part);
   for (const part of extractNumbers(sourceData.articleTitle || '')) allowed.add(part);
   for (const part of extractNumbers(sourceData.articleSummary || '')) allowed.add(part);
