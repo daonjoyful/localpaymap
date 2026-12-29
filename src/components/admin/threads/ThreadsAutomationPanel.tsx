@@ -302,6 +302,55 @@ export default function ThreadsAutomationPanel({ regions, onNotify }: Props) {
     }
   };
 
+  const handleDeletePost = async (id: string) => {
+    if (!confirm('이 게시물 초안을 완전히 삭제하시겠습니까? (첨부 카드 이미지도 함께 삭제됩니다)')) return;
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/admin/threads/posts/${id}`, { method: 'DELETE' });
+      const json = (await res.json()) as any;
+      if (res.ok && json.ok) {
+        onNotify('게시물 초안이 삭제되었습니다.');
+        if (editingPost?.id === id) setEditingPost(null);
+        await loadAll();
+      } else {
+        onNotify(json.error || '삭제 실패', 'err');
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleFactAction = async (id: string, action: 'recheck' | 'sync_and_regenerate') => {
+    if (
+      action === 'sync_and_regenerate' &&
+      !confirm('실시간 Google 검색 최신값으로 사이트 상품권 DB를 업데이트하고 초안을 재생성하시겠습니까?')
+    ) {
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/admin/threads/posts/${id}/sync-fact`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action }),
+      });
+      const json = (await res.json()) as any;
+      if (res.ok && json.ok) {
+        onNotify(
+          action === 'sync_and_regenerate'
+            ? '최신 검색값을 사이트 DB에 반영하고 초안을 재생성했습니다. 카드 이미지를 다시 생성해 주세요.'
+            : '실시간 Google 검색 팩트체크를 갱신했습니다.'
+        );
+        if (editingPost?.id === id && json.post) setEditingPost(json.post);
+        await loadAll();
+      } else {
+        onNotify(json.error || '팩트체크 처리 실패', 'err');
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const postAction = async (id: string, action: 'approve' | 'reject' | 'publish' | 'retry', body?: any) => {
     if (action === 'publish' && !confirm('이 게시물을 연결된 Threads 계정에 즉시 발행하시겠습니까?')) return;
     setBusy(true);
@@ -689,6 +738,71 @@ export default function ThreadsAutomationPanel({ regions, onNotify }: Props) {
                   ⚠ {editingPost.source_data.duplicateWarning}
                 </div>
               )}
+              {editingPost.source_data?.unverifiedWarning && !editingPost.source_data?.manuallyReviewed && (
+                <div className="rounded-xl bg-amber-50 border border-amber-300 px-3.5 py-2 text-amber-900 font-bold">
+                  ⚠ {editingPost.source_data.unverifiedWarning}
+                </div>
+              )}
+              {editingPost.source_data?.factCheck && editingPost.source_data.factCheck.status !== 'not_applicable' && (
+                <div
+                  className={`rounded-xl border px-4 py-3 space-y-2 ${
+                    editingPost.source_data.factCheck.status === 'mismatch'
+                      ? 'bg-rose-50 border-rose-300 text-rose-950'
+                      : editingPost.source_data.factCheck.status === 'verified_match'
+                        ? 'bg-emerald-50 border-emerald-300 text-emerald-950'
+                        : 'bg-slate-50 border-slate-300 text-slate-800'
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <strong>
+                      {editingPost.source_data.factCheck.status === 'mismatch'
+                        ? '🚨 실시간 Google 검색 불일치 감지 (발행 차단됨)'
+                        : editingPost.source_data.factCheck.status === 'verified_match'
+                          ? '✅ 실시간 Google 검색 최신 공지 일치 확인'
+                          : '🔍 실시간 Google 검색 확인 필요'}
+                    </strong>
+                    <div className="flex flex-wrap gap-1.5">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => handleFactAction(editingPost.id, 'recheck')}
+                        className="px-2.5 py-1 rounded-lg bg-white border border-slate-300 text-slate-700 font-bold hover:bg-slate-100"
+                      >
+                        🔍 재검색
+                      </button>
+                      {(editingPost.source_data.factCheck.liveDiscountRate || editingPost.source_data.factCheck.liveMonthlyLimit) && (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => handleFactAction(editingPost.id, 'sync_and_regenerate')}
+                          className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold"
+                        >
+                          ✅ 최신값으로 사이트 DB 반영 · 초안 재생성
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  {editingPost.source_data.factCheck.mismatchDetails && (
+                    <div className="font-bold text-rose-800">{editingPost.source_data.factCheck.mismatchDetails}</div>
+                  )}
+                  <p className="leading-relaxed">{editingPost.source_data.factCheck.summary}</p>
+                  {editingPost.source_data.factCheck.sources?.length > 0 && (
+                    <div className="flex flex-wrap gap-2 pt-0.5 text-[11px]">
+                      {editingPost.source_data.factCheck.sources.map((s, i) => (
+                        <a
+                          key={i}
+                          href={s.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="underline font-semibold hover:opacity-75"
+                        >
+                          출처 {i + 1}: {s.title} ↗
+                        </a>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
                 <div className="lg:col-span-7 space-y-3">
                   <div>
@@ -822,6 +936,9 @@ export default function ThreadsAutomationPanel({ regions, onNotify }: Props) {
                 <button type="button" disabled={busy} onClick={() => postAction(editingPost.id, 'reject')} className="px-4 py-2 rounded-xl bg-rose-50 text-rose-600 font-bold">
                   반려
                 </button>
+                <button type="button" disabled={busy} onClick={() => handleDeletePost(editingPost.id)} className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-rose-100 text-slate-600 hover:text-rose-700 font-bold ml-auto">
+                  🗑 삭제
+                </button>
               </div>
             </form>
           )}
@@ -842,6 +959,18 @@ export default function ThreadsAutomationPanel({ regions, onNotify }: Props) {
                         <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-bold">{TOPIC_LABELS[p.topic_type]}</span>
                         <span className="text-slate-500 font-semibold">{p.region_name}</span>
                         {p.media_url && <span className="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 font-bold">🖼 카드첨부</span>}
+                        {p.source_data?.factCheck?.status === 'mismatch' && !p.source_data?.manuallyReviewed && (
+                          <span className="px-2 py-0.5 rounded bg-rose-100 text-rose-800 font-bold">🚨 최신 검색 불일치</span>
+                        )}
+                        {p.source_data?.factCheck?.status === 'verified_match' && (
+                          <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold">✅ 최신 검색 일치</span>
+                        )}
+                        {p.source_data?.factCheck?.status === 'not_applicable' && (
+                          <span className="px-2 py-0.5 rounded bg-sky-50 text-sky-700 font-bold">📘 상시 정보성</span>
+                        )}
+                        {p.source_data?.unverifiedWarning && !p.source_data?.manuallyReviewed && p.source_data?.factCheck?.status !== 'mismatch' && (
+                          <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-bold">⚠ 당월 미검증</span>
+                        )}
                         {p.source_data?.duplicateWarning && (
                           <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-bold">⚠ 중복주의</span>
                         )}
@@ -884,6 +1013,11 @@ export default function ThreadsAutomationPanel({ regions, onNotify }: Props) {
                       {p.status !== 'published' && p.status !== 'rejected' && (
                         <button type="button" disabled={busy} onClick={() => postAction(p.id, 'reject')} className="px-3 py-1.5 rounded-lg bg-rose-50 text-rose-600 font-bold">
                           반려
+                        </button>
+                      )}
+                      {p.status !== 'publishing' && (
+                        <button type="button" disabled={busy} onClick={() => handleDeletePost(p.id)} className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-rose-100 text-slate-600 hover:text-rose-700 font-bold">
+                          삭제
                         </button>
                       )}
                     </div>

@@ -1,3 +1,4 @@
+import { getRegionById, upsertRegion } from '../store';
 import { decryptSecret, encryptSecret } from './crypto';
 import {
   addThreadsLog,
@@ -9,6 +10,7 @@ import {
   getSchedule,
   listTemplates,
 } from './db';
+import { runLiveRegionFactCheck } from './factCheck';
 import { generateThreadsCopyWithGemini } from './gemini';
 import {
   checkPublishingLimit,
@@ -79,6 +81,13 @@ export async function generateDraftPost(
     templates.find((t) => t.is_active && t.weekday === kst.weekday) ||
     templates[0];
 
+  // Live Google Search Grounding fact-check for regional rate/limit posts
+  const factCheck = await runLiveRegionFactCheck(env, selection.sourceData);
+  const hasRegionalRates = Boolean(selection.sourceData.regionId && selection.sourceData.discountRate !== undefined);
+  const blockedForAutoSchedule =
+    factCheck.status === 'mismatch' ||
+    (hasRegionalRates && selection.sourceData.isVerifiedCurrentMonth === false);
+
   const recentHooks = recent90.map((r) => r.hook).filter(Boolean);
   const generated = await generateThreadsCopyWithGemini(env, {
     sourceData: selection.sourceData,
@@ -88,7 +97,9 @@ export async function generateDraftPost(
   });
 
   const initialStatus =
-    !opts.manual && !schedule.approval_mode && schedule.auto_publish_enabled ? 'scheduled' : 'pending_approval';
+    !opts.manual && !schedule.approval_mode && schedule.auto_publish_enabled && !blockedForAutoSchedule
+      ? 'scheduled'
+      : 'pending_approval';
   const scheduledAt = buildScheduledIsoKst(kst.dateStr, schedule.publish_time);
 
   const enrichedSource = {
@@ -97,6 +108,7 @@ export async function generateDraftPost(
     imageHeadline: generated.image_headline,
     imageSubtext: generated.image_subtext,
     duplicateWarning: selection.duplicateWarning || undefined,
+    factCheck,
   };
 
   const inserted = (await sql`
@@ -176,6 +188,19 @@ export async function publishPostSafely(
   if (publishedToday >= maxDaily) {
     const msg = `일일 발행 상한(${maxDaily}건)에 도달해 발행을 중단했습니다.`;
     await addThreadsLog(env, { postId, accountId: account.id, eventType: 'publish_blocked', level: 'warn', message: msg });
+    return { ok: false, error: msg };
+  }
+
+  // Fact-check & verification safety guard before publishing
+  const sd = post.source_data;
+  if (sd?.factCheck?.status === 'mismatch' && !sd?.manuallyReviewed) {
+    const msg = `실시간 검색 최신 공지와 불일치(${sd.factCheck.mismatchDetails || '할인율/한도 차이'})하여 발행이 차단되었습니다. [최신 검색값 동기화] 또는 본문 수정 후 발행하세요.`;
+    await addThreadsLog(env, { postId, accountId: account.id, eventType: 'publish_factcheck_blocked', level: 'warn', message: msg });
+    return { ok: false, error: msg };
+  }
+  if (opts.isScheduledRun && sd?.regionId && sd?.isVerifiedCurrentMonth === false && !sd?.manuallyReviewed) {
+    const msg = `당월 미검증 지역(${post.region_name})은 자동 발행할 수 없습니다. 관리자 검토 후 승인 발행하세요.`;
+    await addThreadsLog(env, { postId, accountId: account.id, eventType: 'publish_unverified_blocked', level: 'warn', message: msg });
     return { ok: false, error: msg };
   }
 
@@ -489,4 +514,112 @@ export async function runScheduledJob(
   }
 
   return result;
+}
+
+export async function recheckOrSyncPostFact(
+  env: any,
+  postId: string,
+  opts: { action: 'recheck' | 'sync_and_regenerate'; actor?: string }
+): Promise<{ ok: boolean; post?: ThreadsPost; error?: string }> {
+  const sql = getNeonSql(env);
+  const post = await getPostById(env, postId);
+  if (!post) return { ok: false, error: '게시물을 찾을 수 없습니다.' };
+  if (post.status === 'published' || post.status === 'publishing') {
+    return { ok: false, error: '이미 발행되었거나 발행 중인 게시물은 변경할 수 없습니다.' };
+  }
+
+  const sd = { ...(post.source_data || {}) };
+  if (opts.action === 'recheck') {
+    const fc = await runLiveRegionFactCheck(env, sd);
+    sd.factCheck = fc;
+    const rows = (await sql`
+      UPDATE threads_posts
+      SET source_data = ${JSON.stringify(sd)}::jsonb, updated_at = NOW()
+      WHERE id = ${postId}::uuid
+      RETURNING *
+    `) as ThreadsPost[];
+    return { ok: true, post: rows[0] };
+  }
+
+  // sync_and_regenerate: apply live verified values into site KV DB + regenerate Threads copy
+  const fc = sd.factCheck;
+  if (!sd.regionId || !fc) {
+    return { ok: false, error: '동기화할 지역 정보 또는 실시간 검색 결과가 없습니다.' };
+  }
+  const region = await getRegionById(env, sd.regionId);
+  if (!region) {
+    return { ok: false, error: `사이트 DB에서 지역(${sd.regionId})을 찾을 수 없습니다.` };
+  }
+
+  const nextRate = fc.liveDiscountRate ?? region.benefit.discountRate;
+  const nextLimit = fc.liveMonthlyLimit ?? region.benefit.monthlyLimit;
+  const targetMonth = fc.targetMonth || getKstNow().dateStr.slice(0, 7);
+
+  const updatedRegion = {
+    ...region,
+    verifiedMonth: targetMonth,
+    benefit: {
+      ...region.benefit,
+      discountRate: nextRate,
+      monthlyLimit: nextLimit,
+      note: fc.summary ? `${fc.summary} (${targetMonth} 실시간 확인)` : region.benefit.note,
+    },
+  };
+  await upsertRegion(env, updatedRegion);
+
+  const nextSourceData = {
+    ...sd,
+    discountRate: nextRate,
+    monthlyLimit: nextLimit,
+    maxMonthlySavings: Math.round((nextLimit * nextRate) / 100),
+    verifiedMonth: targetMonth,
+    isVerifiedCurrentMonth: true,
+    unverifiedWarning: undefined,
+    manuallyReviewed: true,
+    factCheck: {
+      ...fc,
+      status: 'verified_match' as const,
+      mismatchDetails: undefined,
+    },
+  };
+
+  const [templates, recent90] = await Promise.all([listTemplates(env), getRecent90DayHistory(env)]);
+  const tpl = templates.find((t) => t.is_active && t.topic_type === post.topic_type) || templates[0];
+  const recentHooks = recent90.map((r) => r.hook).filter(Boolean);
+
+  const regenerated = await generateThreadsCopyWithGemini(env, {
+    sourceData: nextSourceData,
+    targetUrl: post.target_url,
+    promptTemplate: tpl?.prompt_template || '제공된 구조화 데이터만 사용해 500자 이내 한국어 Threads 글을 작성하세요.',
+    recentHooks,
+  });
+
+  nextSourceData.hook = regenerated.hook;
+  nextSourceData.imageHeadline = regenerated.image_headline;
+  nextSourceData.imageSubtext = regenerated.image_subtext;
+
+  const rows = (await sql`
+    UPDATE threads_posts
+    SET
+      title = ${regenerated.image_headline || post.title},
+      body_text = ${regenerated.body},
+      hashtags = ${JSON.stringify(regenerated.hashtags)}::jsonb,
+      alt_text = ${regenerated.alt_text},
+      media_url = '',
+      media_type = 'TEXT',
+      source_data = ${JSON.stringify(nextSourceData)}::jsonb,
+      last_error = NULL,
+      updated_at = NOW()
+    WHERE id = ${postId}::uuid
+    RETURNING *
+  `) as ThreadsPost[];
+
+  await addThreadsLog(env, {
+    postId,
+    eventType: 'fact_sync',
+    level: 'info',
+    message: `관리자(${opts.actor || 'admin'})가 최신 검색값(${nextRate}% / ${Math.round(nextLimit / 10000)}만 원)을 사이트 DB에 반영하고 초안을 재생성했습니다.`,
+  });
+
+  return { ok: true, post: rows[0] };
 }

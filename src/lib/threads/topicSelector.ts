@@ -90,17 +90,27 @@ export async function selectTopicAndStructuredData(
   const appMap = new Map<string, AppMaster>(apps.map((a) => [a.id, a]));
   const usedRegionCodes = new Set(opts.recent90Days.map((r) => r.region_code).filter(Boolean));
 
-  // Determine seasonal priority (monthly start 1~5 or 28~31, year-end Nov~Dec)
-  let seasonalPriority: 'monthly_open' | 'year_end_tax' | 'normal' = 'normal';
-  if (kst.dayOfMonth <= 5 || kst.dayOfMonth >= 28) {
+  // Determine seasonal priority:
+  // - 1~5일: 월초 오픈런 집중 (monthly_open)
+  // - 25~말일: 월말 시점 보호 — 다음 달 혜택 변경 직전이므로 지역별 변동 할인율 대신 상시 정보성/월초 대비 가이드 우선 (month_end_prep)
+  // - 11~12월 (6~24일): 연말정산 소득공제 강조 (year_end_tax)
+  const currentYearMonth = kst.dateStr.slice(0, 7);
+  let seasonalPriority: 'monthly_open' | 'month_end_prep' | 'year_end_tax' | 'normal' = 'normal';
+  if (kst.dayOfMonth <= 5) {
     seasonalPriority = 'monthly_open';
+  } else if (kst.dayOfMonth >= 25) {
+    seasonalPriority = 'month_end_prep';
   } else if (kst.month === 11 || kst.month === 12) {
     seasonalPriority = 'year_end_tax';
   }
 
-  // Pick topic type (weekday rotation + seasonal boost if not forced)
+  // Pick topic type (weekday rotation + month-end protection + seasonal boost if not forced)
   let topicType: ThreadsTopicType = opts.forcedTopic || WEEKDAY_DEFAULT_TOPIC[kst.weekday] || 'region';
-  if (!opts.forcedTopic && seasonalPriority === 'year_end_tax' && kst.weekday === 0) {
+  if (!opts.forcedTopic && !opts.forcedRegionId && seasonalPriority === 'month_end_prep') {
+    // At month-end (25일~말일), avoid volatile regional rates that expire/change on the 1st of next month
+    const monthEndSafeTopics: ThreadsTopicType[] = ['guide', 'app', 'guide', 'app', 'guide', 'app', 'guide'];
+    topicType = monthEndSafeTopics[kst.dayOfMonth % monthEndSafeTopics.length] || 'guide';
+  } else if (!opts.forcedTopic && seasonalPriority === 'year_end_tax' && kst.weekday === 0) {
     topicType = 'calculator';
   }
 
@@ -117,13 +127,28 @@ export async function selectTopicAndStructuredData(
   }
 
   const pickFreshRegion = (candidates: RegionItem[]): RegionItem => {
-    const fresh = candidates.filter((r) => !usedRegionCodes.has(r.id));
-    const pool = fresh.length > 0 ? fresh : candidates;
-    if (fresh.length === 0 && candidates.length > 0) {
+    // Always prioritize regions explicitly verified for the current month (YYYY-MM)
+    const verifiedCurrent = candidates.filter((r) => r.verifiedMonth === currentYearMonth);
+    const verifiedPool = verifiedCurrent.length > 0 ? verifiedCurrent : candidates;
+    const fresh = verifiedPool.filter((r) => !usedRegionCodes.has(r.id));
+    const pool = fresh.length > 0 ? fresh : verifiedPool;
+    if (fresh.length === 0 && verifiedPool.length > 0) {
       duplicateWarning = '해당 조건의 미사용 지역이 소진되어 90일 내 사용 이력이 있는 지역이 선택되었습니다.';
     }
     const seed = Number(kst.compactDate) % Math.max(1, pool.length);
     return pool[seed] || activeRegions[0];
+  };
+
+  const buildVerifyMeta = (r?: RegionItem) => {
+    if (!r) return {};
+    const isVerifiedCurrentMonth = r.verifiedMonth === currentYearMonth;
+    return {
+      verifiedMonth: r.verifiedMonth,
+      isVerifiedCurrentMonth,
+      unverifiedWarning: isVerifiedCurrentMonth
+        ? undefined
+        : `${r.sidoShort} ${r.sigungu}은 당월(${currentYearMonth}) 공식 공지 미검증 상태입니다. 발행 전 최신 할인율·한도를 반드시 확인하세요.`,
+    };
   };
 
   let sourcePath = '/compare';
@@ -133,10 +158,13 @@ export async function selectTopicAndStructuredData(
   let sourceData: ThreadsPostSourceData;
 
   if (topicType === 'ranking') {
-    const sorted = [...activeRegions]
-      .filter((r) => r.benefit.budgetStatus === 'active')
+    const activeBudget = activeRegions.filter((r) => r.benefit.budgetStatus === 'active');
+    const verifiedActive = activeBudget.filter((r) => r.verifiedMonth === currentYearMonth);
+    const rankingPool = verifiedActive.length >= 3 ? verifiedActive : activeBudget;
+    const sorted = [...rankingPool]
       .sort((a, b) => b.benefit.discountRate - a.benefit.discountRate || b.benefit.monthlyLimit - a.benefit.monthlyLimit);
     const top3 = sorted.slice(0, 3);
+    const allVerified = top3.length > 0 && top3.every((r) => r.verifiedMonth === currentYearMonth);
     sourcePath = '/compare';
     regionCode = 'nationwide-ranking';
     regionName = '전국 TOP 랭킹';
@@ -148,6 +176,10 @@ export async function selectTopicAndStructuredData(
       sourcePath,
       sourceUrl: `${baseUrl}${sourcePath}`,
       seasonalPriority,
+      isVerifiedCurrentMonth: allVerified,
+      unverifiedWarning: allVerified
+        ? undefined
+        : `당월(${currentYearMonth}) 공식 공지 검증이 완료된 지역이 3곳 미만입니다. 랭킹 발행 전 상위 지역의 최신 할인율·한도를 확인하세요.`,
       rankingTop: top3.map((r) => ({
         regionName: `${r.sidoShort} ${r.sigungu}`,
         giftName: r.name,
@@ -185,6 +217,7 @@ export async function selectTopicAndStructuredData(
       sourceUrl: `${baseUrl}${sourcePath}`,
       seasonalPriority,
       duplicateWarning,
+      ...buildVerifyMeta(r),
     };
   } else if (topicType === 'calculator') {
     const popularPool = activeRegions.filter((r) => r.benefit.monthlyLimit >= 300000 && r.benefit.discountRate >= 7);
@@ -214,6 +247,7 @@ export async function selectTopicAndStructuredData(
       sourceUrl: `${baseUrl}${sourcePath}`,
       seasonalPriority,
       duplicateWarning,
+      ...buildVerifyMeta(r),
     };
   } else if (topicType === 'app') {
     const usedApps = new Set(opts.recent90Days.filter((x) => x.topic_type === 'app').map((x) => x.region_code));
@@ -289,6 +323,7 @@ export async function selectTopicAndStructuredData(
       sourceUrl: `${baseUrl}${sourcePath}`,
       seasonalPriority,
       duplicateWarning,
+      ...buildVerifyMeta(r),
     };
   }
 

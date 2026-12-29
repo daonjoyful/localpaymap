@@ -29,6 +29,23 @@ export interface ThreadsAccount {
   updated_at: string;
 }
 
+export interface ThreadsFactCheckSource {
+  title: string;
+  url: string;
+}
+
+export interface ThreadsFactCheckResult {
+  status: 'verified_match' | 'mismatch' | 'unverified' | 'not_applicable';
+  checkedAt: string;
+  targetMonth: string;
+  liveDiscountRate?: number | null;
+  liveMonthlyLimit?: number | null;
+  liveGiftName?: string | null;
+  summary: string;
+  mismatchDetails?: string;
+  sources: ThreadsFactCheckSource[];
+}
+
 export interface ThreadsPostSourceData {
   topicType: ThreadsTopicType;
   verifiedDate: string;
@@ -60,8 +77,13 @@ export interface ThreadsPostSourceData {
   imageHeadline?: string;
   imageSubtext?: string;
   hook?: string;
-  seasonalPriority?: 'monthly_open' | 'year_end_tax' | 'normal';
+  seasonalPriority?: 'monthly_open' | 'month_end_prep' | 'year_end_tax' | 'normal';
   duplicateWarning?: string;
+  verifiedMonth?: string;
+  isVerifiedCurrentMonth?: boolean;
+  unverifiedWarning?: string;
+  factCheck?: ThreadsFactCheckResult;
+  manuallyReviewed?: boolean;
 }
 
 export interface ThreadsPost {

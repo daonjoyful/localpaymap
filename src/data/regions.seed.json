@@ -3626,7 +3626,7 @@
     "sidoShort": "경기",
     "sidoOrder": 9,
     "sigungu": "가평군",
-    "name": "가평사랑상품권",
+    "name": "가평사랑상품권 (가평GP페이)",
     "types": [
       "지류형",
       "카드형"
@@ -3634,19 +3634,19 @@
     "officialUrl": "https://www.gp.go.kr/portal/selectBbsNttList.do?bbsNo=528&key=2141",
     "appId": "gyeonggi",
     "benefit": {
-      "discountRate": 10,
+      "discountRate": 12,
       "specialDiscountRate": 15,
-      "benefitType": "선할인",
-      "monthlyLimit": 700000,
+      "benefitType": "인센티브(충전 보너스)",
+      "monthlyLimit": 1000000,
       "holdingLimit": 1500000,
       "taxDeductionRate": 30,
       "traditionalMarketTaxRate": 40,
-      "issueSchedule": "매월 1일 오전 9시 발행 (예산 소진 시 종료)",
+      "issueSchedule": "매월 1일 발행 (예산 소진 시 종료 · 월별 변동 확인)",
       "budgetStatus": "active",
       "allowNonResident": true,
       "isTravelHotspot": true,
       "populationDeclineBonus": true,
-      "note": "행정안전부 지정 인구감소지역 우대 대상(명절·특별기간 최대 15% 내외 추가 혜택 가능)"
+      "note": "2026년 3월 이후 인센티브 12% 상향, 2026년 10~12월 월 충전한도 100만 원 운영(착한가격업소 추가 캐시백 별도). 매월 초·신년 예산에 따라 변동될 수 있으니 충전 전 경기지역화폐 앱 공지를 확인하세요."
     },
     "merchants": {
       "summary": "가평군 관내 등록 소상공인 가맹점 (음식점, 전통시장, 병원·약국, 학원, 동네마트 등)",
