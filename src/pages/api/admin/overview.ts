@@ -37,11 +37,17 @@ export const GET: APIRoute = async ({ request, locals }) => {
 
   const { status: kvStatus } = getKvBackend(env);
 
+  const safeSettings = {
+    ...settings,
+    ga4ServiceAccountConfigured: Boolean(settings.ga4ServiceAccountJson || env?.GA4_SERVICE_ACCOUNT_JSON),
+    ga4ServiceAccountJson: undefined,
+  };
+
   return new Response(
     JSON.stringify({
       user: session.username,
       kvStatus,
-      settings,
+      settings: safeSettings,
       regions,
       apps,
       indexRecords,

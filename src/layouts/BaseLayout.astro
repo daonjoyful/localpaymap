@@ -270,6 +270,13 @@ const navLinks = [
 
         window.__trackEvent = function (evt) {
           try {
+            if (typeof window.gtag === 'function' && evt && evt.type) {
+              window.gtag('event', evt.type, {
+                region_id: evt.regionId || undefined,
+                app_id: evt.appId || undefined,
+                search_term: evt.query || undefined,
+              });
+            }
             fetch('/api/track', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },

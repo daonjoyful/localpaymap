@@ -137,6 +137,9 @@ export interface SiteSettings {
   announcementBanner: string;
   announcementActive: boolean;
   ga4Id: string;
+  ga4PropertyId?: string;
+  ga4ServiceAccountJson?: string;
+  ga4ServiceAccountConfigured?: boolean;
   naverAnalyticsId: string;
   naverVerification: string;
   googleVerification: string;
@@ -145,6 +148,34 @@ export interface SiteSettings {
   publicDataApiKey: string;
   contactEmail: string;
   updatedAt: string;
+}
+
+export type StatsPeriod = 'today' | 'yesterday' | '7d' | '14d' | '30d' | '60d' | '90d';
+
+export interface Ga4AnalyticsResponse {
+  configured: boolean;
+  source?: 'env' | 'kv';
+  propertyId?: string;
+  period?: StatsPeriod;
+  message?: string;
+  error?: string;
+  activeUsers30m?: number;
+  topScreens?: Array<{ title: string; users: number; views: number }>;
+  totalViews?: number;
+  totalUsers?: number;
+  totalSessions?: number;
+  engagementRate?: number;
+  avgSessionDuration?: number;
+  previousViews?: number;
+  previousUsers?: number;
+  daily?: Array<{ date: string; views: number; users: number; sessions: number }>;
+  platforms?: Array<{ key: string; label: string; sessions: number }>;
+  topSources?: Array<{ label: string; platform: string; sessions: number }>;
+  topPages?: Array<{ path: string; title: string; views: number; users: number }>;
+  events?: Record<string, number>;
+  devices?: Array<{ key: string; label: string; sessions: number }>;
+  cities?: Array<{ city: string; users: number }>;
+  checkedAt?: string;
 }
 
 export type VisitSource =
