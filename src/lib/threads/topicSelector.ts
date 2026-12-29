@@ -355,14 +355,13 @@ export async function selectTopicAndStructuredData(
     };
   }
 
-  // Rotate writing patterns inspired by high-engagement organic Threads accounts (@postincome__):
-  // Slot 1 (08:30): crisp observation / versus (quick morning hook, zero promo CTA)
-  // Slot 2 (12:00): structured checklist or 1/3-2/3-3/3 deep-dive thread (profile CTA only on 3/3)
-  // Slot 3 (19:30): analogy / versus / observation (relaxed evening engagement)
-  // Slot 2 (12:00): structured checklist (100% reliable single post — no threads_manage_replies 403 risk)
-  const slot1Patterns: Array<'observation' | 'versus'> = ['observation', 'versus'];
-  const slot2Patterns: Array<'checklist' | 'observation'> = ['checklist', 'observation'];
-  const slot3Patterns: Array<'analogy' | 'versus' | 'observation'> = ['analogy', 'versus', 'observation'];
+  // Rotate 5 organic patterns (~30% relatable daily life + ~70% practical localpay/savings insights):
+  // Slot 1 (08:30): observation (50%) / daily_life (50%) — light morning hook
+  // Slot 2 (12:00): checklist (50%) / versus (50%) — midday core value (single-post safe)
+  // Slot 3 (19:30): daily_life (34%) / analogy (33%) / observation (33%) — relaxed evening banter
+  const slot1Patterns: Array<'observation' | 'daily_life'> = ['observation', 'daily_life'];
+  const slot2Patterns: Array<'checklist' | 'versus'> = ['checklist', 'versus'];
+  const slot3Patterns: Array<'daily_life' | 'analogy' | 'observation'> = ['daily_life', 'analogy', 'observation'];
   const writingPattern =
     slotNum === 1
       ? slot1Patterns[kst.dayOfMonth % slot1Patterns.length]

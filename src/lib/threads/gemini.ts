@@ -110,13 +110,15 @@ export function validateGeneratedThreadsContent(
     errors.push('최근 90일 이내 동일한 첫 문장(hook)이 이미 사용되었습니다.');
   }
 
-  // Numeric hallucination guard (exclude URL query string)
-  const bodyWithoutUrls = fullBody.replace(/https?:\/\/[^\s]+/g, ' ');
-  const allowedNums = collectAllowedNumbers(sourceData);
-  const foundNums = extractNumbers(bodyWithoutUrls);
-  const unexpected = foundNums.filter((n) => !allowedNums.has(n));
-  if (unexpected.length > 0) {
-    errors.push(`입력 데이터에 없는 숫자가 생성되었습니다: ${[...new Set(unexpected)].join(', ')}`);
+  // Numeric hallucination guard (exclude URL query string; daily_life uses everyday banter without policy claims)
+  if (sourceData.writingPattern !== 'daily_life') {
+    const bodyWithoutUrls = fullBody.replace(/https?:\/\/[^\s]+/g, ' ');
+    const allowedNums = collectAllowedNumbers(sourceData);
+    const foundNums = extractNumbers(bodyWithoutUrls);
+    const unexpected = foundNums.filter((n) => !allowedNums.has(n));
+    if (unexpected.length > 0) {
+      errors.push(`입력 데이터에 없는 숫자가 생성되었습니다: ${[...new Set(unexpected)].join(', ')}`);
+    }
   }
 
   return { ok: errors.length === 0, errors };
@@ -249,6 +251,20 @@ export async function generateThreadsCopyWithGemini(
       ].join('\n'),
       partsCount: '1개 (단일 글)',
       topicTagPool: '생활비절약 / 재테크 / 지역사랑상품권 중 1개',
+    },
+    daily_life: {
+      desc: [
+        '[패턴 F · 일상 공감·생활비 수다형 — 단일 글]',
+        '- parts 배열에 정확히 1개 요소만 출력하세요.',
+        '- 총 70~150자 내외로 진짜 사람이 스레드에 가볍게 툭 던지는 일상 공감 글을 작성하세요.',
+        '- 반드시 스레드 구어체/음슴체("~함.", "~임.", "~더라.", "~나만 그럼?", "~다들 어떰?")만 사용하세요. 존댓말 절대 금지!',
+        '- 소재: 동네 마트 장보기 물가 체감, 점심값·커피값 아끼는 소소한 루틴, 퇴근길 동네 단골 식당/전통시장 들르기, 주말 근교 나들이 소비 이야기 등 생활 밀착형 일상 공감!',
+        '- 중요: 특정 지역화폐의 할인율이나 구매한도 숫자를 억지로 끼워 넣거나 홍보하지 마세요(정책 숫자 지어내기 금지). 자연스럽게 동네 소비·생활비·지역화폐 습관 정도만 가볍게 녹이거나 순수 일상 공감을 던지세요.',
+        '- 예시 톤: "요즘 동네 마트 가서 장바구니 반도 안 채웠는데 5만 원 훌쩍 넘는 거 나만 체감 큼? 계산대 앞에서 영수증 볼 때마다 동네 페이나 할인 챙길 거 없나 습관처럼 보게 됨. 다들 장보기 아끼는 루틴 있음?"',
+        '- 프로필 링크 언급, URL, 번호 리스트, 이모지 절대 금지!',
+      ].join('\n'),
+      partsCount: '1개 (일상 공감 단일 글)',
+      topicTagPool: '일상 / 생활비절약 / 재테크 중 가장 자연스러운 1개',
     },
     analogy: {
       desc: [

@@ -86,7 +86,7 @@ export interface ThreadsPostSourceData {
   manuallyReviewed?: boolean;
   attachLinkReply?: boolean;
   threadParts?: string[];
-  writingPattern?: 'observation' | 'checklist' | 'versus' | 'analogy' | 'thread3';
+  writingPattern?: 'observation' | 'checklist' | 'versus' | 'analogy' | 'daily_life' | 'thread3';
 }
 
 export interface ThreadsPost {
