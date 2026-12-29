@@ -220,17 +220,76 @@ export async function generateThreadsCopyWithGemini(
   const model = String(env?.GEMINI_MODEL || 'gemini-2.5-flash').trim();
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
+  const pattern = params.sourceData.writingPattern || 'checklist';
+  const patternGuideMap: Record<string, { desc: string; partsCount: string; topicTagPool: string }> = {
+    observation: {
+      desc: [
+        '[패턴 A · 2~3줄 반전·현실 관찰형 — 단일 글]',
+        '- parts 배열에 정확히 1개 요소만 출력하세요.',
+        '- 총 70~150자 내외로 매우 짧고 날카롭게 작성하세요.',
+        '- 담백한 실무자 구어체("~함.", "~임.", "~더라.", "~나음.")로 흔히 놓치는 실수나 의외의 사실을 콕 짚어주세요.',
+        '- 예시 톤: "동네 지역화폐 10% 할인받아 샀다고 좋아했는데, 막상 앱에서 소득공제 신청 안 눌러놔서 30% 공제를 통째로 놓치는 경우 의외로 많음. 충전보다 앱 설정부터 먼저 켜두는 게 훨씬 남음."',
+        '- 프로필 링크 언급, URL, 번호 리스트, 이모지 절대 금지! 순수 관찰 2~3문장으로 끝내세요.',
+      ].join('\n'),
+      partsCount: '1개 (단일 글)',
+      topicTagPool: '지역사랑상품권 / 생활비절약 / 재테크 중 주제에 가장 잘 맞는 1개',
+    },
+    versus: {
+      desc: [
+        '[패턴 C · A vs B 선택·질문형 — 단일 글]',
+        '- parts 배열에 정확히 1개 요소만 출력하세요.',
+        '- 총 90~180자 내외로 작성하세요.',
+        '- 첫 줄에 가볍고 공감되는 질문 1줄 → "1. ~" / "2. ~" 두 가지 선택지 비교 → 마지막 1줄은 솔직한 체감 결론이나 의견 질문("~함.", "~더라.", "~어떤 쪽이 더 나음?").',
+        '- 프로필 링크 언급, URL, 이모지 절대 금지!',
+      ].join('\n'),
+      partsCount: '1개 (단일 글)',
+      topicTagPool: '생활비절약 / 재테크 / 지역사랑상품권 중 1개',
+    },
+    analogy: {
+      desc: [
+        '[패턴 D · 쉬운 비유·한 줄 정리형 — 단일 글]',
+        '- parts 배열에 정확히 1개 요소만 출력하세요.',
+        '- 총 90~180자 내외로 작성하세요.',
+        '- 복잡한 상품권·앱·공제 규정을 일상적인 비유("A가 ~라면, B는 ~임.")로 3초 만에 이해되게 풀어주고, 마지막 1줄에 실전 효용을 담백하게 덧붙이세요.',
+        '- 프로필 링크 언급, URL, 이모지 절대 금지!',
+      ].join('\n'),
+      partsCount: '1개 (단일 글)',
+      topicTagPool: '재테크 / 지역사랑상품권 / 지역화폐 중 1개',
+    },
+    checklist: {
+      desc: [
+        '[패턴 B · 3~4줄 핵심 구조 요약형 — 단일 글]',
+        '- parts 배열에 정확히 1개 요소만 출력하세요.',
+        '- 총 150~260자 내외로 작성하세요.',
+        '- 첫 줄: 핵심 관찰 1문장("~뜯어보면 딱 3가지임.") → "1. / 2. / 3." 번호 리스트로 제공된 숫자·규정·절차만 군더더기 없이 정리 → 마지막 1줄: 담백한 실무 결론 1문장.',
+        '- 프로필 링크 언급, URL, 이모지 절대 금지!',
+      ].join('\n'),
+      partsCount: '1개 (단일 글)',
+      topicTagPool: '지역사랑상품권 / 지역화폐 / 생활비절약 중 1개',
+    },
+    thread3: {
+      desc: [
+        '[패턴 E · 1/3 → 2/3 → 3/3 심층 타래형 — 3개 파트]',
+        '- parts 배열에 정확히 3개 요소를 출력하세요.',
+        '- 담백하고 신뢰감 있는 존댓말("~입니다.", "~합니다.", "~해 보세요.")로 작성하세요.',
+        '- parts[0]: 핵심 관찰·결론 2~3문장 + 끝 "(1/3)". 프로필 언급 금지.',
+        '- parts[1]: 짧은 리드 1줄 + "1. / 2. / 3." 번호 정리 + 끝 "(2/3)".',
+        '- parts[2]: 기준 시점·전용 앱 공지 확인 1문장 + "프로필 링크에 전국 196개 지역사랑상품권 할인율·가맹점·앱 설치 안내를 정리해 뒀습니다. 내 동네 조건부터 가볍게 확인해 보세요. (3/3)".',
+      ].join('\n'),
+      partsCount: '3개 (1/3, 2/3, 3/3 타래)',
+      topicTagPool: '지역사랑상품권 / 지역화폐 중 1개',
+    },
+  };
+  const activeGuide = patternGuideMap[pattern] || patternGuideMap.checklist;
+
   const systemInstruction = [
-    '당신은 대한민국 전국 지역사랑상품권 포털 "로컬페이맵"을 직접 운영하는 실무 에디터입니다.',
+    '당신은 대한민국 전국 지역사랑상품권 포털 "로컬페이맵"을 직접 만들고 운영하는 실무자입니다.',
     '반드시 제공된 JSON 데이터 안의 숫자·지역명·상품권명·앱명만 사용하세요. 입력 JSON에 없는 할인율, 한도, 금액, 날짜를 절대 지어내지 마세요.',
-    '이모지(✔, 📌, 👆, 👇, 🔍, 🔥 등)와 특수기호(※), 하단 #해시태그를 본문에 절대 쓰지 마세요. 담백하고 신뢰감 있는 한국어 실무 문체("~입니다.", "~합니다.", "~해 보세요.")로 작성하세요.',
-    '반드시 3개 타래(parts 배열 3개 요소)로 나누어 작성하세요:',
-    '- parts[0] (1/3): 스크롤을 멈추게 하는 핵심 관찰/결론 2~3문장. 프로필 링크나 URL 언급 금지. 마지막에 "(1/3)" 표기.',
-    '- parts[1] (2/3): 짧은 리드 1줄 + "1. / 2. / 3." 번호 리스트로 핵심 숫자·규정·조건만 군더더기 없이 정리. 마지막에 "(2/3)" 표기.',
-    '- parts[2] (3/3): 기준 시점 및 앱 공지 확인 1문장 + 담백한 프로필 링크 안내("프로필 링크에 전국 지역별 할인율·가맹점·앱 설치 안내를 열어뒀습니다. 내 동네 조건부터 가볍게 확인해 보세요. (3/3)").',
-    '어느 파트에도 http/https 외부 URL을 넣지 마세요. 각 파트는 280자 이내로 짧고 읽기 편하게 작성하세요.',
-    'hashtags 배열에는 Threads 상단 주제 태그(topic_tag)용 단어 1개만 넣으세요(예: ["지역사랑상품권"]).',
-    '과장 표현("무조건 마감", "지금 안 사면 끝", "100% 확정 소진" 등)을 금지합니다.',
+    '이모지(✔, 📌, 👆, 👇, 🔍, 🔥, 💡, 🎉 등)와 특수기호(※), 하단 #해시태그, http/https URL을 본문에 절대 넣지 마세요.',
+    'AI가 쓴 것 같은 과장·교과서체("~이용하실 수 있습니다", "꿀팁 대방출", "놓치지 마세요")를 금지합니다.',
+    `이번 글에 적용할 패턴 (${activeGuide.partsCount}):`,
+    activeGuide.desc,
+    `hashtags 배열에는 Threads 상단 주제 태그(topic_tag)용 단어 1개만 넣으세요(${activeGuide.topicTagPool}, 앞에 # 없이).`,
     '최근 사용된 hook 목록과 겹치지 않는 새로운 첫 문장(hook)을 작성하세요.',
     '반드시 지정된 JSON 스키마만 출력하세요.',
   ].join('\n');
@@ -301,13 +360,13 @@ export async function generateThreadsCopyWithGemini(
     .map((p) =>
       String(p || '')
         .replace(/https?:\/\/[^\s]+/g, '')
-        .replace(/[✔📌👆👇🔍🔥※]/g, '')
+        .replace(/[✔📌👆👇🔍🔥※💡🎉⭐🌟]/g, '')
         .replace(/\n{3,}/g, '\n\n')
         .trim()
         .slice(0, 480)
     )
     .filter(Boolean)
-    .slice(0, 3);
+    .slice(0, pattern === 'thread3' ? 3 : 1);
 
   const cleanHook = String(parsed.hook || cleanParts[0] || '').trim();
   const bodyText = cleanParts.join('\n---\n');

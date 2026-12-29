@@ -355,6 +355,22 @@ export async function selectTopicAndStructuredData(
     };
   }
 
+  // Rotate writing patterns inspired by high-engagement organic Threads accounts (@postincome__):
+  // Slot 1 (08:30): crisp observation / versus (quick morning hook, zero promo CTA)
+  // Slot 2 (12:00): structured checklist or 1/3-2/3-3/3 deep-dive thread (profile CTA only on 3/3)
+  // Slot 3 (19:30): analogy / versus / observation (relaxed evening engagement)
+  const slot1Patterns: Array<'observation' | 'versus'> = ['observation', 'versus'];
+  const slot2Patterns: Array<'checklist' | 'thread3'> = ['thread3', 'checklist'];
+  const slot3Patterns: Array<'analogy' | 'versus' | 'observation'> = ['analogy', 'versus', 'observation'];
+  const writingPattern =
+    slotNum === 1
+      ? slot1Patterns[kst.dayOfMonth % slot1Patterns.length]
+      : slotNum === 2
+        ? slot2Patterns[kst.dayOfMonth % slot2Patterns.length]
+        : slot3Patterns[kst.dayOfMonth % slot3Patterns.length];
+
+  sourceData.writingPattern = writingPattern;
+
   const utmContent = buildUtmContent(kst.compactDate, utmSlug);
   const targetUrl = buildUtmUrl(baseUrl, sourcePath, {
     source: opts.utm?.source || 'threads',
