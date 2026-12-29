@@ -7,3 +7,8 @@ pages_build_output_dir = "./dist"
 binding = "LOCALPAY_KV"
 id = "163a1cd3db504363999cabed250d8ced"
 preview_id = "163a1cd3db504363999cabed250d8ced"
+
+[[r2_buckets]]
+binding = "THREADS_MEDIA"
+bucket_name = "localpaymap-media"
+preview_bucket_name = "localpaymap-media"

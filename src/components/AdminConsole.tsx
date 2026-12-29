@@ -17,11 +17,13 @@ import { SIDO_LIST, formatManwon, getBudgetStatusMeta } from '../lib/format';
 import SeoAuditPanel from './admin/SeoAuditPanel';
 import DataQualityPanel from './admin/DataQualityPanel';
 import AnalyticsPanel from './admin/AnalyticsPanel';
+import ThreadsAutomationPanel from './admin/threads/ThreadsAutomationPanel';
 
 type TabKey =
   | 'dashboard'
   | 'analytics'
   | 'visits'
+  | 'threads'
   | 'seo'
   | 'indexing'
   | 'articles'
@@ -205,6 +207,17 @@ export default function AdminConsole() {
 
   useEffect(() => {
     fetchOverview();
+    if (typeof window !== 'undefined') {
+      const qs = new URLSearchParams(window.location.search);
+      if (qs.get('tab') === 'threads') setTab('threads');
+      const okMsg = qs.get('threads_ok');
+      const errMsg = qs.get('threads_err');
+      if (okMsg) notify(okMsg, 'ok');
+      if (errMsg) notify(errMsg, 'err');
+      if (okMsg || errMsg) {
+        window.history.replaceState({}, '', '/admin?tab=threads');
+      }
+    }
   }, []);
 
   const handleLogout = async () => {
@@ -914,6 +927,7 @@ export default function AdminConsole() {
     { key: 'dashboard', label: '대시보드' },
     { key: 'analytics', label: '방문 통계 · CTR 분석' },
     { key: 'visits', label: '개별 유입 기록', badge: live30m.total || undefined },
+    { key: 'threads', label: '스레드 자동화' },
     { key: 'seo', label: 'SEO · 라이브 진단' },
     { key: 'indexing', label: '색인 · IndexNow 관리' },
     { key: 'articles', label: '새 글 작성 · 관리', badge: data.articles?.length || 0 },
@@ -1224,6 +1238,9 @@ export default function AdminConsole() {
 
         {/* ==================== SEO & LIVE ENDPOINT AUDIT ==================== */}
         {tab === 'seo' && <SeoAuditPanel settings={data.settings} onNotify={notify} />}
+
+        {/* ==================== THREADS AUTOMATION ==================== */}
+        {tab === 'threads' && <ThreadsAutomationPanel regions={data.regions} onNotify={notify} />}
 
         {/* ==================== INDIVIDUAL VISIT LOGS ==================== */}
         {tab === 'visits' && (

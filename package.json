@@ -8,11 +8,14 @@
     "build": "astro build",
     "preview": "wrangler pages dev ./dist",
     "sync:laiis": "node scripts/parse-laiis-raw.mjs && node scripts/build-seed-data.mjs",
+    "migrate:threads": "node scripts/migrate-threads.mjs",
+    "migrate:threads:down": "node scripts/migrate-threads.mjs --down",
     "deploy": "astro build && wrangler pages deploy ./dist"
   },
   "dependencies": {
     "@astrojs/cloudflare": "^12.5.0",
     "@astrojs/react": "^4.2.0",
+    "@neondatabase/serverless": "^1.2.2",
     "@tailwindcss/vite": "^4.1.0",
     "astro": "^5.7.0",
     "lucide-react": "^0.475.0",

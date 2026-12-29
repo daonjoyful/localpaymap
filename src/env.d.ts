@@ -2,6 +2,7 @@
 
 interface CloudflareEnv {
   LOCALPAY_KV?: KVNamespace;
+  THREADS_MEDIA?: R2Bucket;
   ADMIN_USERNAME?: string;
   ADMIN_PASSWORD?: string;
   ADMIN_PASSWORD_HASH?: string;
@@ -10,6 +11,16 @@ interface CloudflareEnv {
   INDEXNOW_KEY?: string;
   GA4_PROPERTY_ID?: string;
   GA4_SERVICE_ACCOUNT_JSON?: string;
+  // Threads Automation + Neon Postgres + Gemini
+  DATABASE_URL?: string;
+  GEMINI_API_KEY?: string;
+  GEMINI_MODEL?: string;
+  THREADS_APP_ID?: string;
+  THREADS_APP_SECRET?: string;
+  THREADS_REDIRECT_URI?: string;
+  TOKEN_ENCRYPTION_KEY?: string;
+  CRON_SECRET?: string;
+  THREADS_AUTOMATION_ENABLED?: string;
 }
 
 declare namespace App {
