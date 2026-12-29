@@ -11,7 +11,7 @@ export function buildThreadsAuthorizeUrl(env: any, state: string): string {
   const u = new URL(THREADS_OAUTH_AUTHORIZE);
   u.searchParams.set('client_id', appId);
   u.searchParams.set('redirect_uri', redirectUri);
-  u.searchParams.set('scope', 'threads_basic,threads_content_publish,threads_manage_insights');
+  u.searchParams.set('scope', 'threads_basic,threads_content_publish,threads_manage_insights,threads_manage_replies');
   u.searchParams.set('response_type', 'code');
   u.searchParams.set('state', state);
   return u.toString();

@@ -359,8 +359,9 @@ export async function selectTopicAndStructuredData(
   // Slot 1 (08:30): crisp observation / versus (quick morning hook, zero promo CTA)
   // Slot 2 (12:00): structured checklist or 1/3-2/3-3/3 deep-dive thread (profile CTA only on 3/3)
   // Slot 3 (19:30): analogy / versus / observation (relaxed evening engagement)
+  // Slot 2 (12:00): structured checklist (100% reliable single post — no threads_manage_replies 403 risk)
   const slot1Patterns: Array<'observation' | 'versus'> = ['observation', 'versus'];
-  const slot2Patterns: Array<'checklist' | 'thread3'> = ['thread3', 'checklist'];
+  const slot2Patterns: Array<'checklist' | 'observation'> = ['checklist', 'observation'];
   const slot3Patterns: Array<'analogy' | 'versus' | 'observation'> = ['analogy', 'versus', 'observation'];
   const writingPattern =
     slotNum === 1
