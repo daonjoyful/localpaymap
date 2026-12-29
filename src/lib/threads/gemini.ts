@@ -26,7 +26,7 @@ function extractNumbers(text: string): string[] {
 }
 
 function collectAllowedNumbers(sourceData: ThreadsPostSourceData): Set<string> {
-  const allowed = new Set<string>(['1', '2', '3', '4', '5', '10', '14', '15', '30', '40', '60', '80', '100', '2026', '2027']);
+  const allowed = new Set<string>(['1', '2', '3', '4', '5', '10', '14', '15', '17', '18', '30', '40', '60', '80', '100', '196', '2026', '2027']);
   const addNum = (n?: number) => {
     if (n === undefined || n === null || Number.isNaN(n)) return;
     allowed.add(String(n));
