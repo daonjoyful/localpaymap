@@ -29,9 +29,10 @@ const relatedNotices = notices
   .filter((n) => n.regionId === region.id || n.sidoCode === region.sidoCode)
   .slice(0, 2);
 
+const isVerified = Boolean(region.verifiedMonth);
 const verifiedLabel = region.verifiedMonth
-  ? `${region.verifiedMonth.replace('-', '년 ')}월 확인`
-  : `${(region.updatedAt || '2026-12').slice(0, 7).replace('-', '년 ')}월 확인`;
+  ? `${region.verifiedMonth.replace('-', '년 ')}월 공지 검증`
+  : '기본 기준 정보 · 당월 앱 확인 권장';
 
 const siteUrl = settings.siteUrl.replace(/\/$/, '');
 const jsonLd = [
@@ -107,8 +108,15 @@ const ctrDesc = `${region.sidoShort} ${region.sigungu} ${region.name} ${region.b
           <span class:list={['w-2 h-2 rounded-full', statusMeta.dot]}></span>
           {statusMeta.label}
         </span>
-        <span class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 text-xs font-semibold">
-          ✓ {verifiedLabel}
+        <span
+          class:list={[
+            'px-2.5 py-1 rounded-full text-xs font-bold border',
+            isVerified
+              ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+              : 'bg-amber-50 text-amber-800 border-amber-200',
+          ]}
+        >
+          {isVerified ? `✅ ${verifiedLabel}` : `📌 ${verifiedLabel}`}
         </span>
         {region.benefit.populationDeclineBonus && (
           <span class="px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-xs font-bold">
@@ -151,6 +159,13 @@ const ctrDesc = `${region.sidoShort} ${region.sigungu} ${region.name} ${region.b
           )}
         </div>
       </div>
+
+      {!isVerified && (
+        <div class="mt-4 rounded-2xl bg-amber-50/90 border border-amber-200 px-4 py-3 text-xs text-amber-950 leading-relaxed">
+          <strong>안내:</strong> 아래 할인율·구매한도는 기본 기준 정보입니다. 지역사랑상품권 혜택은 매월 초 지자체 예산에 따라 변동되므로 충전 전{' '}
+          <strong>{app.name}</strong> 앱 또는 지자체 공식 공지에서 당월 적용률을 꼭 확인하세요.
+        </div>
+      )}
 
       <!-- KPI Grid -->
       <div class="mt-6 grid grid-cols-2 lg:grid-cols-4 gap-3">

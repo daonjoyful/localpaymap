@@ -126,10 +126,14 @@ export async function createThreadsContainer(params: {
   mediaUrl?: string;
   altText?: string;
   isMadeWithAi?: boolean;
+  replyToId?: string;
 }): Promise<{ containerId: string; rateLimited?: boolean }> {
   const body = new URLSearchParams();
   body.set('access_token', params.accessToken);
   body.set('text', params.text);
+  if (params.replyToId) {
+    body.set('reply_to_id', params.replyToId);
+  }
   if (params.mediaUrl && /^https:\/\//i.test(params.mediaUrl)) {
     body.set('media_type', 'IMAGE');
     body.set('image_url', params.mediaUrl);

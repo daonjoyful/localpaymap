@@ -149,27 +149,27 @@ function buildDeterministicDraft(
   }
 
   if (sourceData.topicType === 'guide') {
-    const hook = `${sourceData.articleTitle || '지역사랑상품권 이용 전 꼭 알아야 할 핵심 규정'} 요약입니다.`;
-    const body = `${hook}\n\n${sourceData.articleSummary || '잔액 60% 환불 기준과 유효기간 5년, 가맹점 사용 기준을 한눈에 정리했습니다.'}\n\n전체 체크리스트는 아래 가이드에서 확인해 보세요.\n${targetUrl}`;
+    const hook = `${sourceData.articleTitle || '지역사랑상품권 쓰기 전에 꼭 알아둘 규정 3가지'} 정리해 봤어요 📌`;
+    const body = `${hook}\n\n1. 유효기간: 발행일로부터 5년\n2. 잔액 환불: 권면 금액 60% 이상 사용 시 잔액 환불 가능\n3. 가맹점 기준: 연매출 30억 이하 소상공인·전통시장(소득공제 30~40%)\n\n※ ${sourceData.verifiedDate} 기준 · 세부 조건은 지자체·앱 공지 확인\n이 규정들 다 알고 계셨나요? 아래 댓글에 상세 정리 링크 남겨둘게요 👇`;
     return {
       hook,
       body: body.slice(0, 500),
-      hashtags: ['지역사랑상품권', '지역화폐가이드', '소득공제', '로컬페이맵'],
-      image_headline: '지역화폐 필수 규정 핵심 요약',
-      image_subtext: '환불 60% · 유효기간 5년 · 가맹점 기준',
+      hashtags: ['지역사랑상품권'],
+      image_headline: sourceData.articleTitle || '지역사랑상품권 필수 규정 3가지',
+      image_subtext: '유효기간 5년 · 잔액 60% 환불 · 연매출 30억 기준',
       alt_text: '지역사랑상품권 이용 규정 가이드 카드',
       topic_type: 'guide',
       generator: 'structured-fallback',
     };
   }
 
-  const hook = `${sourceData.regionName} ${sourceData.giftName}, 현재 ${sourceData.discountRate}% 혜택 기준을 확인해 보세요.`;
-  const nonResText = sourceData.allowNonResident ? '타지역민도 앱에서 발급·충전 가능' : '거주지 기준 확인 필요';
-  const body = `${hook}\n\n• 할인·혜택: ${sourceData.discountRate}% (월 구매한도 ${manLimit})\n• 월 최대 혜택: 약 ${manSave}\n• 전용 앱: ${sourceData.appName || '전용 앱 확인'}\n• 구매 대상: ${nonResText}\n• 소득공제: 일반 30% / 전통시장 40%\n\n가맹점 조회와 상세 조건 확인:\n${targetUrl}`;
+  const hook = `${sourceData.regionName} ${sourceData.giftName}, 현재 ${sourceData.discountRate}% 혜택 기준 정리해 봤어요 📌`;
+  const nonResText = sourceData.allowNonResident ? '타지역민도 앱에서 발급·충전 가능해요' : '거주지 기준 확인이 필요해요';
+  const body = `${hook}\n\n1. 할인·혜택: ${sourceData.discountRate}% (월 한도 ${manLimit}, 최대 ${manSave})\n2. 전용 앱: ${sourceData.appName || '전용 앱 확인'}\n3. 대상·공제: ${nonResText} (소득공제 일반 30% · 전통시장 40%)\n\n※ ${sourceData.verifiedDate} 기준 · 예산 소진 시 변동 가능\n우리 동네 혜택 챙기고 계신가요? 아래 댓글에 조회 링크 남겨둘게요 👇`;
   return {
     hook,
     body: body.slice(0, 500),
-    hashtags: ['지역사랑상품권', sourceData.giftName?.replace(/\s+/g, '') || '지역화폐', '절약꿀팁', '로컬페이맵'].slice(0, 5),
+    hashtags: ['지역사랑상품권'],
     image_headline: `${sourceData.regionName} ${sourceData.giftName}`,
     image_subtext: `${sourceData.discountRate}% 혜택 · 월 ${manLimit} 한도 · 최대 ${manSave} 절약`,
     alt_text: `${sourceData.regionName} ${sourceData.giftName} 할인율 ${sourceData.discountRate}% 안내 카드`,
@@ -198,9 +198,11 @@ export async function generateThreadsCopyWithGemini(
   const systemInstruction = [
     '당신은 대한민국 지역사랑상품권 포털 "로컬페이맵"의 Threads 에디터입니다.',
     '반드시 제공된 JSON 데이터 안의 숫자·지역명·상품권명·앱명만 사용하세요. 입력 JSON에 없는 할인율, 한도, 금액, 날짜를 절대 지어내지 마세요.',
-    '본문(body)은 반드시 500자 이내(링크 포함)로 작성하고, 링크는 제공된 target_url 단 1개만 마지막 줄에 넣으세요.',
+    '한국 Threads 인기글 공식에 맞춰 자연스러운 친근한 구어체("~해요", "~해 보세요")로 작성하세요. 딱딱한 보도자료 문체("~이용하실 수 있습니다")는 피하세요.',
+    '구성 공식: ① 시선을 끄는 구체적 첫 줄(hook) → ② 번호(1. 2. 3.) 또는 체크(✔) 3~4줄 핵심 요약 → ③ 기준일 안내("※ YYYY.MM 기준 · 충전 전 앱 공지 확인") → ④ 댓글 참여를 유도하는 짧은 질문 1문장("우리 동네도 확인해 보셨어요? 🔍" 등) + "아래 댓글에 링크 남겨둘게요 👇".',
+    'Threads 노출 최적화를 위해 본문(body)에는 http/https 외부 URL을 넣지 마세요(발행 시 자동으로 2/2 첫 댓글에 링크가 첨부됩니다).',
+    '본문(body)은 420자 이내로 간결하게 작성하고, 해시태그(hashtags)는 핵심 주제 1개만(예: ["지역사랑상품권"], 앞에 # 없이) 출력하세요.',
     '과장 표현("무조건 마감", "지금 안 사면 끝", "100% 확정 소진" 등)을 금지합니다.',
-    '해시태그는 최대 5개(앞에 # 없이 단어만)로 작성하세요.',
     '최근 사용된 hook 목록과 겹치지 않는 새로운 첫 문장(hook)을 작성하세요.',
     '반드시 지정된 JSON 스키마만 출력하세요.',
   ].join('\n');
@@ -261,12 +263,13 @@ export async function generateThreadsCopyWithGemini(
   const cleanTags = (parsed.hashtags || [])
     .map((t) => String(t).replace(/^#+/, '').trim())
     .filter(Boolean)
-    .slice(0, 5);
+    .slice(0, 1);
 
-  let bodyText = String(parsed.body || '').trim();
-  if (!bodyText.includes(params.targetUrl)) {
-    bodyText = `${bodyText}\n${params.targetUrl}`.trim();
-  }
+  // Strip accidental raw URLs from Post 1 (target_url is auto-attached cleanly as Reply 2/2 on publish)
+  const bodyText = String(parsed.body || '')
+    .replace(/https?:\/\/[^\s]+/g, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
 
   const candidate: GeneratedThreadsContent = {
     hook: String(parsed.hook || '').trim(),

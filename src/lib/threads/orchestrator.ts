@@ -264,11 +264,13 @@ export async function publishPostSafely(
       }
     }
 
+    // Korean Threads best practice: keep Post 1 clean (max 1 topic tag, no 5-tag spam)
     const hashtagsSuffix =
       Array.isArray(post.hashtags) && post.hashtags.length > 0
-        ? '\n\n' + post.hashtags.slice(0, 5).map((h) => `#${String(h).replace(/^#+/, '')}`).join(' ')
+        ? `\n\n#${String(post.hashtags[0]).replace(/^#+/, '')}`
         : '';
-    const finalText = `${post.body_text.trim()}${hashtagsSuffix}`.slice(0, 500);
+    const rawBody = post.body_text.trim();
+    const finalText = rawBody.includes('#') ? rawBody.slice(0, 500) : `${rawBody}${hashtagsSuffix}`.slice(0, 500);
 
     // Step 1: Create container
     if (!containerId) {
@@ -321,6 +323,34 @@ export async function publishPostSafely(
       return { ok: false, error: 'Threads API 속도 제한(429)', rateLimited: true };
     }
 
+    // Step 3: Auto-attach 2/2 link reply when Post 1 omitted raw URL (Threads reach best practice)
+    let replyPostId = '';
+    if (post.target_url && !post.body_text.includes('http://') && !post.body_text.includes('https://')) {
+      try {
+        const replyText = `👇 내 동네 최신 혜택·가맹점·앱 설치 한눈에 확인하기\n${post.target_url}`.slice(0, 500);
+        const replyContainer = await createThreadsContainer({
+          userId: account.threads_user_id,
+          accessToken,
+          text: replyText,
+          replyToId: pub.postId,
+          isMadeWithAi: false,
+        });
+        if (replyContainer.containerId) {
+          await new Promise((r) => setTimeout(r, 1200));
+          const replyPub = await publishThreadsContainer(account.threads_user_id, replyContainer.containerId, accessToken);
+          replyPostId = replyPub.postId || '';
+        }
+      } catch (replyErr: any) {
+        await addThreadsLog(env, {
+          postId,
+          accountId: account.id,
+          eventType: 'reply_link_warn',
+          level: 'warn',
+          message: `본문 발행 성공, 2/2 링크 첫 댓글 자동 부착 실패: ${replyErr?.message || 'unknown'}`,
+        });
+      }
+    }
+
     const updated = (await sql`
       UPDATE threads_posts
       SET
@@ -339,8 +369,10 @@ export async function publishPostSafely(
       accountId: account.id,
       eventType: 'publish_success',
       level: 'info',
-      message: `Threads 발행 완료 (${pub.postId})`,
-      metadata: { actor: opts.actor || 'scheduler', permalink: pub.permalink || '' },
+      message: replyPostId
+        ? `Threads 1/2 본문 + 2/2 링크 답글 발행 완료 (${pub.postId} / reply: ${replyPostId})`
+        : `Threads 발행 완료 (${pub.postId})`,
+      metadata: { actor: opts.actor || 'scheduler', permalink: pub.permalink || '', replyPostId },
     });
 
     return { ok: true, post: updated[0] };

@@ -114,6 +114,8 @@ export default function AdminConsole() {
   const [bulkLimit, setBulkLimit] = useState('');
   const [bulkStatus, setBulkStatus] = useState('');
   const [editingRegion, setEditingRegion] = useState<RegionItem | null>(null);
+  const [regionFactBusy, setRegionFactBusy] = useState(false);
+  const [regionFactResult, setRegionFactResult] = useState<any>(null);
 
   // App CMS state
   const [editingApp, setEditingApp] = useState<AppMaster | null>(null);
@@ -476,6 +478,34 @@ export default function AdminConsole() {
   }, [data, regionQuery, regionSido, regionBudget]);
 
   // Actions
+  const handleCheckRegionFact = async (region: RegionItem, apply = false) => {
+    setRegionFactBusy(true);
+    try {
+      const res = await fetch('/api/admin/regions/fact-check', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ regionId: region.id, apply }),
+      });
+      const json = (await res.json()) as any;
+      if (res.ok && json.ok) {
+        setRegionFactResult(json.factCheck);
+        if (apply && json.region) {
+          setEditingRegion(json.region);
+          notify(`${region.name} 최신 공지값이 반영되었습니다.`);
+          await fetchOverview();
+        } else {
+          notify(`${region.name} 실시간 Google 검색 조회가 완료되었습니다.`);
+        }
+      } else {
+        notify(json.error || 'AI 최신 공지 조회 실패', 'err');
+      }
+    } catch {
+      notify('AI 최신 공지 조회 중 오류가 발생했습니다.', 'err');
+    } finally {
+      setRegionFactBusy(false);
+    }
+  };
+
   const handleSaveRegion = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingRegion) return;
@@ -2271,11 +2301,25 @@ export default function AdminConsole() {
                             {statusMeta.label}
                           </span>
                         </td>
-                        <td className="p-3 text-slate-400">{r.updatedAt}</td>
+                        <td className="p-3">
+                          {r.verifiedMonth ? (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                              ✅ {r.verifiedMonth}
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                              미검증
+                            </span>
+                          )}
+                          <span className="block text-[10px] text-slate-400 mt-0.5">{r.updatedAt}</span>
+                        </td>
                         <td className="p-3 text-right space-x-1.5 whitespace-nowrap">
                           <button
                             type="button"
-                            onClick={() => setEditingRegion(JSON.parse(JSON.stringify(r)))}
+                            onClick={() => {
+                              setRegionFactResult(null);
+                              setEditingRegion(JSON.parse(JSON.stringify(r)));
+                            }}
                             className="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-bold"
                           >
                             편집
@@ -2546,12 +2590,114 @@ export default function AdminConsole() {
             className="bg-white rounded-3xl max-w-3xl w-full max-h-[90vh] overflow-y-auto p-6 space-y-5 shadow-2xl"
           >
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h2 className="text-lg font-black text-slate-900">
-                {editingRegion.name || '새 상품권'} 상세 편집
-              </h2>
-              <button type="button" onClick={() => setEditingRegion(null)} className="text-slate-400 hover:text-slate-700 font-bold">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-lg font-black text-slate-900">
+                  {editingRegion.name || '새 상품권'} 상세 편집
+                </h2>
+                {editingRegion.verifiedMonth ? (
+                  <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                    ✅ {editingRegion.verifiedMonth} 검증됨
+                  </span>
+                ) : (
+                  <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                    ⚠ 미검증
+                  </span>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setRegionFactResult(null);
+                  setEditingRegion(null);
+                }}
+                className="text-slate-400 hover:text-slate-700 font-bold"
+              >
                 ✕
               </button>
+            </div>
+
+            {/* AI Real-Time Fact-Check Bar */}
+            <div className="rounded-2xl bg-sky-50/80 border border-sky-200 p-4 space-y-2.5 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <strong className="text-sky-950 block">🔍 AI 실시간 최신 공지 조회 (Google 검색 기반)</strong>
+                  <span className="text-sky-800">해당 지자체의 당월 할인율·구매한도를 실시간 검색해 현재 값과 대조합니다.</span>
+                </div>
+                <button
+                  type="button"
+                  disabled={regionFactBusy}
+                  onClick={() => handleCheckRegionFact(editingRegion, false)}
+                  className="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white font-bold shrink-0"
+                >
+                  {regionFactBusy ? '검색 중...' : '🔍 최신 공지 검색'}
+                </button>
+              </div>
+              {regionFactResult && (
+                <div
+                  className={`rounded-xl border p-3 space-y-2 ${
+                    regionFactResult.status === 'mismatch'
+                      ? 'bg-rose-50 border-rose-300 text-rose-950'
+                      : regionFactResult.status === 'verified_match'
+                        ? 'bg-emerald-50 border-emerald-300 text-emerald-950'
+                        : 'bg-white border-slate-200 text-slate-800'
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <strong>
+                      {regionFactResult.status === 'mismatch'
+                        ? `🚨 불일치: ${regionFactResult.mismatchDetails}`
+                        : regionFactResult.status === 'verified_match'
+                          ? '✅ 현재 사이트 DB와 최신 검색값이 일치합니다'
+                          : 'ℹ 최신 검색 결과 요약'}
+                    </strong>
+                    {(regionFactResult.liveDiscountRate || regionFactResult.liveMonthlyLimit) && (
+                      <button
+                        type="button"
+                        disabled={regionFactBusy}
+                        onClick={() => {
+                          const targetMonth = regionFactResult.targetMonth || new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 7);
+                          setEditingRegion({
+                            ...editingRegion,
+                            verifiedMonth: targetMonth,
+                            benefit: {
+                              ...editingRegion.benefit,
+                              discountRate: regionFactResult.liveDiscountRate ?? editingRegion.benefit.discountRate,
+                              monthlyLimit: regionFactResult.liveMonthlyLimit ?? editingRegion.benefit.monthlyLimit,
+                              note: regionFactResult.summary
+                                ? `${regionFactResult.summary} (${targetMonth} 실시간 확인)`
+                                : editingRegion.benefit.note,
+                            },
+                          });
+                          notify('검색값을 편집 폼에 채웠습니다. 하단 [저장]을 눌러 최종 반영하세요.');
+                        }}
+                        className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold"
+                      >
+                        ✅ 검색값 폼에 채우기 ({regionFactResult.liveDiscountRate ?? editingRegion.benefit.discountRate}% /{' '}
+                        {regionFactResult.liveMonthlyLimit
+                          ? `${Math.round(regionFactResult.liveMonthlyLimit / 10000)}만 원`
+                          : formatManwon(editingRegion.benefit.monthlyLimit)}
+                        )
+                      </button>
+                    )}
+                  </div>
+                  <p className="leading-relaxed">{regionFactResult.summary}</p>
+                  {Array.isArray(regionFactResult.sources) && regionFactResult.sources.length > 0 && (
+                    <div className="flex flex-wrap gap-2 text-[11px]">
+                      {regionFactResult.sources.map((s: any, idx: number) => (
+                        <a
+                          key={idx}
+                          href={s.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="underline font-semibold hover:opacity-75"
+                        >
+                          출처 {idx + 1}: {s.title} ↗
+                        </a>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
