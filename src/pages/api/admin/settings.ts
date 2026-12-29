@@ -14,8 +14,8 @@ export const POST: APIRoute = async ({ request, locals }) => {
     if (body.action === 'change_password') {
       const newPassword = String(body.newPassword || '').trim();
       const newUsername = String(body.username || session.username || 'admin').trim();
-      if (newPassword.length < 6) {
-        return new Response(JSON.stringify({ error: '비밀번호는 최소 6자 이상이어야 합니다.' }), { status: 400 });
+      if (newPassword.length < 8) {
+        return new Response(JSON.stringify({ error: '비밀번호는 최소 8자 이상이어야 합니다.' }), { status: 400 });
       }
       const passwordHash = await sha256(newPassword);
       await saveAdminAuthConfig(env, { username: newUsername, passwordHash });

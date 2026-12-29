@@ -1,14 +1,15 @@
 ---
 import '../../styles/global.css';
-import { verifyAdminSession } from '../../lib/auth';
-import { getSiteSettings } from '../../lib/store';
+import { isAdminAuthConfigured, verifyAdminSession } from '../../lib/auth';
+import { getAdminAuthConfig, getSiteSettings } from '../../lib/store';
 
 const env = Astro.locals.runtime?.env;
 const session = await verifyAdminSession(Astro.request, env);
 if (session.authenticated) {
   return Astro.redirect('/admin');
 }
-const settings = await getSiteSettings(env);
+const [settings, kvAuth] = await Promise.all([getSiteSettings(env), getAdminAuthConfig(env)]);
+const authConfig = isAdminAuthConfigured(env, kvAuth);
 ---
 
 <!doctype html>
@@ -33,6 +34,13 @@ const settings = await getSiteSettings(env);
         <h1 class="text-2xl font-black text-slate-900">{settings.siteName} 관리자</h1>
         <p class="text-xs text-slate-500 mt-1">대시보드 · 색인관리 · 통계관리 · 상세정보 통합 콘솔</p>
       </div>
+
+      {!authConfig.ok && (
+        <div class="rounded-2xl bg-amber-50 border border-amber-300 p-4 text-xs text-amber-900 leading-relaxed space-y-1">
+          <strong class="block text-amber-950">🔒 관리자 보안 설정 필요</strong>
+          <p>{authConfig.reason}</p>
+        </div>
+      )}
 
       <form id="loginForm" class="space-y-4">
         <div>
@@ -68,7 +76,8 @@ const settings = await getSiteSettings(env);
         <button
           id="submitBtn"
           type="submit"
-          class="w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm shadow-sm transition"
+          disabled={!authConfig.ok}
+          class="w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-sm shadow-sm transition"
         >
           로그인
         </button>

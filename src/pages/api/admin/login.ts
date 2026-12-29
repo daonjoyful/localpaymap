@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { createSessionCookie, verifyAdminCredentials } from '../../../lib/auth';
+import { createSessionCookie, isAdminAuthConfigured, verifyAdminCredentials } from '../../../lib/auth';
 import { getAdminAuthConfig } from '../../../lib/store';
 
 export const POST: APIRoute = async ({ request, locals }) => {
@@ -11,6 +11,18 @@ export const POST: APIRoute = async ({ request, locals }) => {
     };
     const env = locals.runtime?.env;
     const kvAuth = await getAdminAuthConfig(env);
+
+    const authConfig = isAdminAuthConfigured(env, kvAuth);
+    if (!authConfig.ok) {
+      return new Response(
+        JSON.stringify({ ok: false, error: authConfig.reason || '관리자 보안 설정이 완료되지 않았습니다.' }),
+        {
+          status: 503,
+          headers: { 'Content-Type': 'application/json' },
+        }
+      );
+    }
+
     const valid = await verifyAdminCredentials(username || '', password || '', env, kvAuth);
 
     if (!valid) {
