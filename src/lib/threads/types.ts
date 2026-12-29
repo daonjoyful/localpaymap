@@ -85,6 +85,7 @@ export interface ThreadsPostSourceData {
   factCheck?: ThreadsFactCheckResult;
   manuallyReviewed?: boolean;
   attachLinkReply?: boolean;
+  threadParts?: string[];
 }
 
 export interface ThreadsPost {

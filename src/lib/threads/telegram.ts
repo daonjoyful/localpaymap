@@ -73,10 +73,15 @@ export function formatApprovalMessageHtml(post: ThreadsPost, autoApproveMinutes?
     statusBadge = '⚠️ 당월 미검증 지역 (확인 필요)';
   }
 
-  const tagLine =
+  const topicTag =
     Array.isArray(post.hashtags) && post.hashtags.length > 0
-      ? `\n\n#${escapeHtml(String(post.hashtags[0]).replace(/^#+/, ''))}`
-      : '';
+      ? String(post.hashtags[0]).replace(/^#+/, '')
+      : '지역사랑상품권';
+
+  const formattedBody = post.body_text
+    .split(/\r?\n---\r?\n/)
+    .map((p) => escapeHtml(p.trim()))
+    .join('\n\n────────\n\n');
 
   const footerHint =
     autoApproveMinutes && fcStatus !== 'mismatch'
@@ -86,12 +91,12 @@ export function formatApprovalMessageHtml(post: ThreadsPost, autoApproveMinutes?
   return [
     `📝 <b>[로컬페이맵 Threads 승인 요청]</b>`,
     `• 예약 시각: <b>${escapeHtml(fmtKst(post.scheduled_at))}</b>`,
-    `• 분류/지역: ${escapeHtml(post.region_name || post.topic_type)}`,
+    `• 주제 태그: <b>${escapeHtml(topicTag)}</b> · ${escapeHtml(post.region_name || post.topic_type)}`,
     `• 검증 상태: ${escapeHtml(statusBadge)}`,
     ``,
     `<b>${escapeHtml(post.title)}</b>`,
     `──────────────`,
-    `${escapeHtml(post.body_text)}${tagLine}`,
+    formattedBody,
     `──────────────`,
     footerHint,
   ].join('\n');

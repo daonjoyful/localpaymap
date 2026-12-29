@@ -22,8 +22,11 @@ export const PATCH: APIRoute = async ({ params, request, locals }) => {
 
     const body = (await request.json()) as Partial<ThreadsPost>;
     const nextBody = body.body_text !== undefined ? String(body.body_text).trim() : existing.body_text;
-    if (nextBody.length > 500) {
-      return new Response(JSON.stringify({ error: 'Threads 본문은 500자를 초과할 수 없습니다.' }), { status: 400 });
+    const splitParts = nextBody.split(/\r?\n---\r?\n/).map((s) => s.trim()).filter(Boolean);
+    for (const part of splitParts) {
+      if (part.length > 500) {
+        return new Response(JSON.stringify({ error: '각 타래(--- 구분)는 500자를 초과할 수 없습니다.' }), { status: 400 });
+      }
     }
     const nextTags = Array.isArray(body.hashtags)
       ? body.hashtags.map((t) => String(t).replace(/^#+/, '').trim()).filter(Boolean).slice(0, 5)
@@ -36,6 +39,7 @@ export const PATCH: APIRoute = async ({ params, request, locals }) => {
       ...(body.source_data && typeof body.source_data === 'object'
         ? { attachLinkReply: Boolean(body.source_data.attachLinkReply) }
         : {}),
+      threadParts: splitParts.length >= 2 ? splitParts : undefined,
       manuallyReviewed: true,
     };
 

@@ -127,12 +127,17 @@ export async function createThreadsContainer(params: {
   altText?: string;
   isMadeWithAi?: boolean;
   replyToId?: string;
+  topicTag?: string;
 }): Promise<{ containerId: string; rateLimited?: boolean }> {
   const body = new URLSearchParams();
   body.set('access_token', params.accessToken);
   body.set('text', params.text);
   if (params.replyToId) {
     body.set('reply_to_id', params.replyToId);
+  }
+  if (!params.replyToId && params.topicTag) {
+    const cleanTag = params.topicTag.replace(/^#+/, '').replace(/[.&]/g, '').trim().slice(0, 50);
+    if (cleanTag) body.set('topic_tag', cleanTag);
   }
   if (params.mediaUrl && /^https:\/\//i.test(params.mediaUrl)) {
     body.set('media_type', 'IMAGE');

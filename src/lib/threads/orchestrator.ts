@@ -122,6 +122,7 @@ export async function generateDraftPost(
     imageSubtext: generated.image_subtext,
     duplicateWarning: selection.duplicateWarning || undefined,
     factCheck,
+    threadParts: generated.parts,
   };
 
   const inserted = (await sql`
@@ -282,23 +283,33 @@ export async function publishPostSafely(
       }
     }
 
-    // Korean Threads best practice: keep Post 1 clean (max 1 topic tag, no 5-tag spam)
-    const hashtagsSuffix =
+    // Split into 1/3 -> 2/3 -> 3/3 thread chain (no bottom #hashtag clutter; use official native topic_tag instead)
+    const splitFromBody = post.body_text
+      .split(/\r?\n---\r?\n/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const threadParts =
+      splitFromBody.length >= 2
+        ? splitFromBody
+        : Array.isArray(post.source_data?.threadParts) && post.source_data.threadParts.length >= 2
+          ? post.source_data.threadParts.map((s) => String(s).trim()).filter(Boolean)
+          : [post.body_text.trim()];
+    const firstPartText = threadParts[0].slice(0, 500);
+    const nativeTopicTag =
       Array.isArray(post.hashtags) && post.hashtags.length > 0
-        ? `\n\n#${String(post.hashtags[0]).replace(/^#+/, '')}`
-        : '';
-    const rawBody = post.body_text.trim();
-    const finalText = rawBody.includes('#') ? rawBody.slice(0, 500) : `${rawBody}${hashtagsSuffix}`.slice(0, 500);
+        ? String(post.hashtags[0]).replace(/^#+/, '').trim()
+        : '지역사랑상품권';
 
-    // Step 1: Create container
+    // Step 1: Create root container (Part 1/3) with native topic_tag and clean is_made_with_ai setting
     if (!containerId) {
       const created = await createThreadsContainer({
         userId: account.threads_user_id,
         accessToken,
-        text: finalText,
+        text: firstPartText,
         mediaUrl: post.media_url || undefined,
         altText: post.alt_text || undefined,
-        isMadeWithAi: schedule.is_made_with_ai,
+        isMadeWithAi: Boolean(schedule.is_made_with_ai),
+        topicTag: nativeTopicTag,
       });
       if (created.rateLimited) {
         await sql`
@@ -341,8 +352,41 @@ export async function publishPostSafely(
       return { ok: false, error: 'Threads API 속도 제한(429)', rateLimited: true };
     }
 
-    // Step 3: Optional 2/2 link reply ONLY when explicitly enabled by admin (default OFF: profile link CTA prevents spam/scam flags)
-    let replyPostId = '';
+    // Step 3: Publish remaining thread chain parts (2/3, 3/3) sequentially via reply_to_id
+    const replyIds: string[] = [];
+    let parentPostId = pub.postId;
+    for (let idx = 1; idx < threadParts.length; idx++) {
+      try {
+        const partText = threadParts[idx].slice(0, 500);
+        const partContainer = await createThreadsContainer({
+          userId: account.threads_user_id,
+          accessToken,
+          text: partText,
+          replyToId: parentPostId,
+          isMadeWithAi: Boolean(schedule.is_made_with_ai),
+        });
+        if (partContainer.containerId) {
+          await new Promise((r) => setTimeout(r, 1500));
+          const partPub = await publishThreadsContainer(account.threads_user_id, partContainer.containerId, accessToken);
+          if (partPub.postId) {
+            replyIds.push(partPub.postId);
+            parentPostId = partPub.postId;
+          }
+        }
+      } catch (partErr: any) {
+        await addThreadsLog(env, {
+          postId,
+          accountId: account.id,
+          eventType: 'thread_chain_warn',
+          level: 'warn',
+          message: `본문(1/${threadParts.length}) 발행 성공, ${idx + 1}/${threadParts.length} 타래 연결 실패: ${partErr?.message || 'unknown'}`,
+        });
+        break;
+      }
+    }
+
+    // Optional extra link reply ONLY when explicitly enabled by admin (default OFF)
+    let replyPostId = replyIds[replyIds.length - 1] || '';
     if (
       post.source_data?.attachLinkReply === true &&
       post.target_url &&
@@ -350,18 +394,18 @@ export async function publishPostSafely(
       !post.body_text.includes('https://')
     ) {
       try {
-        const replyText = `👇 내 동네 최신 혜택·가맹점·앱 설치 한눈에 확인하기\n${post.target_url}`.slice(0, 500);
+        const replyText = `내 동네 최신 혜택·가맹점·앱 설치 안내\n${post.target_url}`.slice(0, 500);
         const replyContainer = await createThreadsContainer({
           userId: account.threads_user_id,
           accessToken,
           text: replyText,
-          replyToId: pub.postId,
+          replyToId: parentPostId,
           isMadeWithAi: false,
         });
         if (replyContainer.containerId) {
           await new Promise((r) => setTimeout(r, 1200));
           const replyPub = await publishThreadsContainer(account.threads_user_id, replyContainer.containerId, accessToken);
-          replyPostId = replyPub.postId || '';
+          replyPostId = replyPub.postId || replyPostId;
         }
       } catch (replyErr: any) {
         await addThreadsLog(env, {
@@ -369,7 +413,7 @@ export async function publishPostSafely(
           accountId: account.id,
           eventType: 'reply_link_warn',
           level: 'warn',
-          message: `본문 발행 성공, 2/2 링크 첫 댓글 자동 부착 실패: ${replyErr?.message || 'unknown'}`,
+          message: `추가 링크 댓글 부착 실패: ${replyErr?.message || 'unknown'}`,
         });
       }
     }
@@ -684,6 +728,7 @@ export async function recheckOrSyncPostFact(
   nextSourceData.hook = regenerated.hook;
   nextSourceData.imageHeadline = regenerated.image_headline;
   nextSourceData.imageSubtext = regenerated.image_subtext;
+  nextSourceData.threadParts = regenerated.parts;
 
   const rows = (await sql`
     UPDATE threads_posts
