@@ -41,6 +41,25 @@ const TOPIC_LABELS: Record<ThreadsTopicType, string> = {
   guide: '일 · 환불·규정 가이드',
 };
 
+const PATTERN_META: Record<string, { label: string; color: string }> = {
+  observation: { label: '현실 관찰', color: 'text-rose-600' },
+  checklist: { label: '핵심 체크리스트', color: 'text-sky-700' },
+  versus: { label: '토론·역발상', color: 'text-amber-700' },
+  analogy: { label: '쉬운 비유', color: 'text-indigo-700' },
+  daily_life: { label: '일상 공감', color: 'text-emerald-700' },
+  thread3: { label: '심층 타래', color: 'text-violet-700' },
+};
+
+function fmtShortKst(iso?: string | null): string {
+  if (!iso) return '미예약';
+  try {
+    const d = new Date(new Date(iso).getTime() + 9 * 3600000);
+    return d.toISOString().slice(5, 16).replace('T', ' ');
+  } catch {
+    return iso;
+  }
+}
+
 const WEEKDAY_NAMES = ['일', '월', '화', '수', '목', '금', '토'];
 
 function fmtKst(iso?: string | null): string {
@@ -351,8 +370,9 @@ export default function ThreadsAutomationPanel({ regions, onNotify }: Props) {
     }
   };
 
-  const postAction = async (id: string, action: 'approve' | 'reject' | 'publish' | 'retry', body?: any) => {
+  const postAction = async (id: string, action: 'approve' | 'reject' | 'publish' | 'retry' | 'unschedule', body?: any) => {
     if (action === 'publish' && !confirm('이 게시물을 연결된 Threads 계정에 즉시 발행하시겠습니까?')) return;
+    if (action === 'unschedule' && !confirm('이 게시물의 예약을 해제하고 초안 상태로 되돌리시겠습니까?')) return;
     setBusy(true);
     try {
       const res = await fetch(`/api/admin/threads/posts/${id}/${action}`, {
@@ -362,7 +382,13 @@ export default function ThreadsAutomationPanel({ regions, onNotify }: Props) {
       });
       const json = (await res.json()) as any;
       if (res.ok && json.ok) {
-        const labels = { approve: '승인되었습니다.', reject: '반려되었습니다.', publish: 'Threads에 발행되었습니다!', retry: '재시도 발행 완료!' };
+        const labels = {
+          approve: '예약 승인되었습니다.',
+          reject: '반려되었습니다.',
+          publish: 'Threads에 발행되었습니다!',
+          retry: '재시도 발행 완료!',
+          unschedule: '예약이 해제되어 초안으로 이동했습니다.',
+        };
         onNotify(labels[action]);
         await loadAll();
       } else {
@@ -713,14 +739,43 @@ export default function ThreadsAutomationPanel({ regions, onNotify }: Props) {
                 </button>
               ))}
             </div>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => handleGenerate()}
-              className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold"
-            >
-              + 오늘 초안 생성
-            </button>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => handleGenerate()}
+                className="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white text-xs font-bold"
+              >
+                + 오늘 초안 생성
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={async () => {
+                  if (!confirm('오늘부터 3일치(하루 3건 · 총 9건) 예약 초안을 일괄 생성하시겠습니까?')) return;
+                  setBusy(true);
+                  try {
+                    const res = await fetch('/api/admin/threads/posts/generate', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ dateStr: genDate, batchDays: 3 }),
+                    });
+                    const j = (await res.json()) as any;
+                    if (res.ok && j.ok) {
+                      onNotify(`3일치 예약 초안 ${j.createdCount || 0}건이 생성되었습니다.`);
+                      await loadAll();
+                    } else {
+                      onNotify(j.error || '일괄 생성 실패', 'err');
+                    }
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+                className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white text-xs font-bold"
+              >
+                ⚡ 3일치 일괄 예약 생성 (9건)
+              </button>
+            </div>
           </div>
 
           {editingPost && (
@@ -959,86 +1014,144 @@ export default function ThreadsAutomationPanel({ regions, onNotify }: Props) {
             </form>
           )}
 
-          {/* Queue Table */}
+          {/* Queue Table — Reference-Style 5-Column High-Density Editorial Layout */}
           <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
             {filteredPosts.length === 0 ? (
               <p className="p-10 text-center text-sm text-slate-400">해당 상태의 게시물이 없습니다.</p>
             ) : (
               <div className="divide-y divide-slate-100">
-                {filteredPosts.map((p) => (
-                  <div key={p.id} className="p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3 hover:bg-slate-50 text-xs">
-                    <div className="min-w-0 space-y-1">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className={`px-2 py-0.5 rounded-full font-bold text-[11px] ${STATUS_META[p.status]?.badge}`}>
-                          {STATUS_META[p.status]?.label}
+                {filteredPosts.map((p) => {
+                  const patKey = p.source_data?.writingPattern || '';
+                  const pat = PATTERN_META[patKey] || {
+                    label: TOPIC_LABELS[p.topic_type]?.replace(/^[월화수목금토일]\s*·\s*/, '') || p.topic_type,
+                    color: 'text-slate-700',
+                  };
+                  const topicTag = p.hashtags?.[0] ? `#${String(p.hashtags[0]).replace(/^#+/, '')}` : '#지역사랑상품권';
+                  const charLen = (p.body_text || '').replace(/\r?\n---\r?\n/g, ' ').trim().length;
+                  const isScheduledLike = p.status === 'scheduled' || p.status === 'approved';
+                  return (
+                    <div
+                      key={p.id}
+                      className="px-4 py-3.5 flex flex-col lg:flex-row lg:items-start gap-3 lg:gap-4 hover:bg-slate-50/80 transition text-xs"
+                    >
+                      {/* Col 1: Status Pill */}
+                      <div className="lg:w-20 shrink-0 pt-0.5">
+                        <span
+                          className={`inline-block px-2.5 py-0.5 rounded-full font-bold text-[11px] ${
+                            p.status === 'scheduled' || p.status === 'approved'
+                              ? 'bg-indigo-50 text-indigo-700'
+                              : STATUS_META[p.status]?.badge
+                          }`}
+                        >
+                          {p.status === 'approved' ? '예약됨' : STATUS_META[p.status]?.label}
                         </span>
-                        <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-bold">{TOPIC_LABELS[p.topic_type]}</span>
-                        <span className="text-slate-500 font-semibold">{p.region_name}</span>
-                        {p.media_url && <span className="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 font-bold">🖼 카드첨부</span>}
-                        {p.source_data?.factCheck?.status === 'mismatch' && !p.source_data?.manuallyReviewed && (
-                          <span className="px-2 py-0.5 rounded bg-rose-100 text-rose-800 font-bold">🚨 최신 검색 불일치</span>
-                        )}
-                        {p.source_data?.factCheck?.status === 'verified_match' && (
-                          <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold">✅ 최신 검색 일치</span>
-                        )}
-                        {p.source_data?.factCheck?.status === 'not_applicable' && (
-                          <span className="px-2 py-0.5 rounded bg-sky-50 text-sky-700 font-bold">📘 상시 정보성</span>
-                        )}
-                        {p.source_data?.unverifiedWarning && !p.source_data?.manuallyReviewed && p.source_data?.factCheck?.status !== 'mismatch' && (
-                          <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-bold">⚠ 당월 미검증</span>
-                        )}
-                        {p.source_data?.duplicateWarning && (
-                          <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-bold">⚠ 중복주의</span>
-                        )}
                       </div>
-                      <strong className="text-sm text-slate-900 block">{p.title}</strong>
-                      <p className="text-slate-600 line-clamp-2 whitespace-pre-line">{p.body_text}</p>
-                      <div className="text-[11px] text-slate-400 flex flex-wrap gap-3">
-                        <span>예약: {fmtKst(p.scheduled_at)}</span>
-                        {p.published_at && <span>발행: {fmtKst(p.published_at)}</span>}
-                        {p.permalink && (
-                          <a href={p.permalink} target="_blank" rel="noopener noreferrer" className="text-emerald-700 font-bold hover:underline">
-                            Threads 원문 보기 ↗
-                          </a>
-                        )}
-                        {p.last_error && <span className="text-rose-600 font-semibold">오류: {p.last_error}</span>}
-                      </div>
-                    </div>
 
-                    <div className="flex flex-wrap gap-1.5 shrink-0">
-                      {p.status !== 'published' && (
-                        <button type="button" onClick={() => setEditingPost(p)} className="px-3 py-1.5 rounded-lg bg-slate-900 text-white font-bold">
-                          편집·카드
-                        </button>
-                      )}
-                      {(p.status === 'pending_approval' || p.status === 'draft') && (
-                        <button type="button" disabled={busy} onClick={() => postAction(p.id, 'approve')} className="px-3 py-1.5 rounded-lg bg-sky-600 text-white font-bold">
-                          승인
-                        </button>
-                      )}
-                      {(p.status === 'approved' || p.status === 'scheduled' || p.status === 'pending_approval') && (
-                        <button type="button" disabled={busy} onClick={() => postAction(p.id, 'publish')} className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-bold">
-                          즉시 발행
-                        </button>
-                      )}
-                      {p.status === 'failed' && (
-                        <button type="button" disabled={busy || p.retry_count >= 3} onClick={() => postAction(p.id, 'retry')} className="px-3 py-1.5 rounded-lg bg-amber-600 text-white font-bold">
-                          재시도 ({p.retry_count}/3)
-                        </button>
-                      )}
-                      {p.status !== 'published' && p.status !== 'rejected' && (
-                        <button type="button" disabled={busy} onClick={() => postAction(p.id, 'reject')} className="px-3 py-1.5 rounded-lg bg-rose-50 text-rose-600 font-bold">
-                          반려
-                        </button>
-                      )}
-                      {p.status !== 'publishing' && (
-                        <button type="button" disabled={busy} onClick={() => handleDeletePost(p.id)} className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-rose-100 text-slate-600 hover:text-rose-700 font-bold">
-                          삭제
-                        </button>
-                      )}
+                      {/* Col 2: Pattern + Topic Tag + Char Count */}
+                      <div className="lg:w-36 shrink-0 space-y-0.5">
+                        <div className={`font-extrabold text-[12px] ${pat.color}`}>{pat.label}</div>
+                        <div className="text-[11px] text-slate-400 font-medium">
+                          {topicTag} · {charLen}자
+                        </div>
+                      </div>
+
+                      {/* Col 3: Title + Full 2~3 Line Body Preview */}
+                      <div className="flex-1 min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <strong className="text-[13px] font-bold text-slate-900 truncate max-w-full">{p.title}</strong>
+                          {p.media_url && <span className="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 font-bold text-[10px]">카드</span>}
+                          {p.source_data?.factCheck?.status === 'mismatch' && !p.source_data?.manuallyReviewed && (
+                            <span className="px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 font-bold text-[10px]">🚨 불일치</span>
+                          )}
+                          {p.source_data?.factCheck?.status === 'verified_match' && (
+                            <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 font-bold text-[10px]">✓ 검증</span>
+                          )}
+                          {p.source_data?.unverifiedWarning && !p.source_data?.manuallyReviewed && p.source_data?.factCheck?.status !== 'mismatch' && (
+                            <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 font-bold text-[10px]">미검증</span>
+                          )}
+                        </div>
+                        <p className="text-slate-600 leading-relaxed whitespace-pre-line line-clamp-3">{p.body_text}</p>
+                        {(p.permalink || p.last_error) && (
+                          <div className="flex flex-wrap gap-3 pt-0.5 text-[11px]">
+                            {p.permalink && (
+                              <a href={p.permalink} target="_blank" rel="noopener noreferrer" className="text-emerald-700 font-bold hover:underline">
+                                Threads 원문 보기 ↗
+                              </a>
+                            )}
+                            {p.last_error && <span className="text-rose-600 font-semibold">오류: {p.last_error}</span>}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Col 4: Timestamp (예약: MM-DD HH:mm) */}
+                      <div className="lg:w-32 shrink-0 lg:text-right text-[11px] font-medium text-slate-500 tabular-nums pt-0.5 whitespace-nowrap">
+                        {p.published_at ? `발행: ${fmtShortKst(p.published_at)}` : p.scheduled_at ? `예약: ${fmtShortKst(p.scheduled_at)}` : '미예약'}
+                      </div>
+
+                      {/* Col 5: Clean 4-Button Action Bar */}
+                      <div className="flex flex-wrap items-center gap-1 shrink-0">
+                        {p.status !== 'published' && (
+                          <button
+                            type="button"
+                            onClick={() => setEditingPost(p)}
+                            className="px-2.5 py-1 rounded-md border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 font-semibold text-[11px]"
+                          >
+                            수정
+                          </button>
+                        )}
+                        {isScheduledLike ? (
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => postAction(p.id, 'unschedule')}
+                            className="px-2.5 py-1 rounded-md border border-indigo-200 bg-white hover:bg-indigo-50 text-indigo-700 font-semibold text-[11px]"
+                          >
+                            예약 해제
+                          </button>
+                        ) : (p.status === 'pending_approval' || p.status === 'draft') ? (
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => postAction(p.id, 'approve')}
+                            className="px-2.5 py-1 rounded-md border border-sky-300 bg-sky-50 hover:bg-sky-100 text-sky-700 font-semibold text-[11px]"
+                          >
+                            예약 승인
+                          </button>
+                        ) : null}
+                        {(p.status === 'approved' || p.status === 'scheduled' || p.status === 'pending_approval' || p.status === 'draft') && (
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => postAction(p.id, 'publish')}
+                            className="px-2.5 py-1 rounded-md border border-slate-300 bg-white hover:bg-emerald-50 hover:border-emerald-300 hover:text-emerald-700 text-slate-700 font-semibold text-[11px]"
+                          >
+                            즉시 발행
+                          </button>
+                        )}
+                        {p.status === 'failed' && (
+                          <button
+                            type="button"
+                            disabled={busy || p.retry_count >= 3}
+                            onClick={() => postAction(p.id, 'retry')}
+                            className="px-2.5 py-1 rounded-md border border-amber-300 bg-amber-50 text-amber-800 font-semibold text-[11px]"
+                          >
+                            재시도 ({p.retry_count}/3)
+                          </button>
+                        )}
+                        {p.status !== 'publishing' && (
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => handleDeletePost(p.id)}
+                            className="px-2.5 py-1 rounded-md border border-rose-200 bg-white hover:bg-rose-50 text-rose-600 font-semibold text-[11px]"
+                          >
+                            삭제
+                          </button>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>

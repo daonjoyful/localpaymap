@@ -26,14 +26,31 @@ import type { ThreadsPost, ThreadsTopicType } from './types';
 
 const MAX_RETRIES = 3;
 
-function getSlotPublishTimeKst(postsPerDay: number, slot: number, fallbackTime: string): string {
+function getSlotPublishTimeKst(
+  postsPerDay: number,
+  slot: number,
+  fallbackTime: string,
+  compactDate = '20261230'
+): string {
+  // Deterministic natural human-like minute offset (never robotic :00 / :30, always before cron sweep)
+  const seed = Number(compactDate.slice(-4)) + slot * 13;
+  const jitter = (seed % 8) + 1; // 1..8
   if (postsPerDay >= 3) {
-    return (['08:30', '12:00', '19:30'])[slot - 1] || '19:30';
+    const slots = [
+      `08:${String(21 + jitter).padStart(2, '0')}`, // 08:22..08:29 (swept at 08:30)
+      `11:${String(51 + jitter).padStart(2, '0')}`, // 11:52..11:59 (swept at 12:00)
+      `19:${String(21 + jitter).padStart(2, '0')}`, // 19:22..19:29 (swept at 19:30)
+    ];
+    return slots[slot - 1] || slots[2];
   }
   if (postsPerDay === 2) {
-    return (['12:00', '19:30'])[slot - 1] || '19:30';
+    const slots = [
+      `11:${String(51 + jitter).padStart(2, '0')}`,
+      `19:${String(21 + jitter).padStart(2, '0')}`,
+    ];
+    return slots[slot - 1] || slots[1];
   }
-  return /^\d{2}:\d{2}$/.test(fallbackTime) ? fallbackTime : '12:00';
+  return /^\d{2}:\d{2}$/.test(fallbackTime) ? fallbackTime : `11:${String(51 + jitter).padStart(2, '0')}`;
 }
 
 function buildScheduledIsoKst(dateStr: string, hhmm: string): string {
@@ -49,6 +66,8 @@ export async function generateDraftPost(
     forcedTopic?: ThreadsTopicType;
     forcedRegionId?: string;
     manual?: boolean;
+    skipTelegram?: boolean;
+    initialStatusOverride?: 'draft' | 'pending_approval' | 'scheduled';
   } = {}
 ): Promise<{ post: ThreadsPost; created: boolean; duplicateWarning?: string }> {
   const sql = getNeonSql(env);
@@ -108,12 +127,23 @@ export async function generateDraftPost(
     recentHooks,
   });
 
-  const initialStatus =
-    !opts.manual && !schedule.approval_mode && schedule.auto_publish_enabled && !blockedForAutoSchedule
+  const initialStatus = opts.initialStatusOverride
+    ? blockedForAutoSchedule && opts.initialStatusOverride === 'scheduled'
+      ? 'pending_approval'
+      : opts.initialStatusOverride
+    : !opts.manual && !schedule.approval_mode && schedule.auto_publish_enabled && !blockedForAutoSchedule
       ? 'scheduled'
       : 'pending_approval';
-  const slotTime = getSlotPublishTimeKst(schedule.posts_per_day || 1, slot, schedule.publish_time);
+  const slotTime = getSlotPublishTimeKst(schedule.posts_per_day || 1, slot, schedule.publish_time, kst.compactDate);
   const scheduledAt = buildScheduledIsoKst(kst.dateStr, slotTime);
+
+  const rawTitle = generated.image_headline || selection.regionName;
+  const monthTag = selection.sourceData.writingPattern === 'daily_life'
+    ? '[일상]'
+    : generated.body.length <= 120
+      ? '[초단발]'
+      : `[${kst.month}월]`;
+  const formattedTitle = rawTitle.startsWith('[') ? rawTitle : `${monthTag} ${rawTitle}`;
 
   const enrichedSource = {
     ...selection.sourceData,
@@ -139,7 +169,7 @@ export async function generateDraftPost(
       ${selection.topicType},
       ${selection.regionCode},
       ${selection.regionName},
-      ${generated.image_headline || selection.regionName},
+      ${formattedTitle},
       ${generated.body},
       ${JSON.stringify(generated.hashtags)}::jsonb,
       ${generated.alt_text},
@@ -156,7 +186,7 @@ export async function generateDraftPost(
   `) as ThreadsPost[];
 
   const post = inserted[0];
-  if (initialStatus === 'pending_approval') {
+  if (initialStatus === 'pending_approval' && !opts.skipTelegram) {
     await sendTelegramApprovalCard(env, post, {
       autoApproveMinutes: schedule.auto_publish_enabled ? 10 : undefined,
     }).catch(() => {});

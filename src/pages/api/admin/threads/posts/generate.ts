@@ -19,10 +19,41 @@ export const POST: APIRoute = async ({ request, locals }) => {
       topicType?: ThreadsTopicType;
       regionId?: string;
       slot?: number;
+      batchDays?: number;
       dryRun?: boolean;
     };
 
     const health = await getThreadsEnvHealth(env);
+
+    // Multi-day batch queue generation (e.g. 3 days x 3 slots = 9 posts scheduled cleanly ahead)
+    if (body.batchDays && body.batchDays >= 1 && body.batchDays <= 7 && health.databaseConnected && health.schemaReady) {
+      const days = Math.min(5, Math.max(1, Number(body.batchDays) || 3));
+      const baseDateStr = body.dateStr || new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+      const baseMs = new Date(`${baseDateStr}T12:00:00+09:00`).getTime();
+      const createdPosts: any[] = [];
+      const errors: string[] = [];
+      for (let d = 0; d < days; d++) {
+        const dayStr = new Date(baseMs + d * 86400000 + 9 * 3600000).toISOString().slice(0, 10);
+        for (const slot of [1, 2, 3]) {
+          try {
+            const r = await generateDraftPost(env, {
+              dateStr: dayStr,
+              slot,
+              manual: true,
+              skipTelegram: true,
+              initialStatusOverride: 'scheduled',
+            });
+            if (r.post) createdPosts.push(r.post);
+          } catch (e: any) {
+            errors.push(`${dayStr}#${slot}: ${e?.message || 'error'}`);
+          }
+        }
+      }
+      return new Response(
+        JSON.stringify({ ok: true, batch: true, createdCount: createdPosts.length, posts: createdPosts, errors }),
+        { headers: { 'Content-Type': 'application/json' } }
+      );
+    }
 
     // Dry-run preview mode (works even before Neon DATABASE_URL is connected)
     if (body.dryRun || !health.databaseConnected || !health.schemaReady) {
