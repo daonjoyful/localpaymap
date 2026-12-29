@@ -28,6 +28,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
     if (body.dryRun || !health.databaseConnected || !health.schemaReady) {
       const selection = await selectTopicAndStructuredData(env, {
         dateStr: body.dateStr,
+        slot: body.slot,
         forcedTopic: body.topicType,
         forcedRegionId: body.regionId,
         recent90Days: [],
