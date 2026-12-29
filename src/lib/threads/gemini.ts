@@ -99,6 +99,11 @@ export function validateGeneratedThreadsContent(
     }
   }
 
+  // Enforce consistent native Threads tone (reject stiff formal Korean endings)
+  if (/(?:입니다|합니다|습니다|바랍니다|드립니다|하세요|세요)(?:[.!?,\s]|$)/.test(fullBody)) {
+    errors.push('딱딱한 존댓말(~입니다/~합니다/~하세요)이 포함됨 — 스레드 구어체/음슴체(~함/~임/~더라/~나음)로 다시 작성 필요');
+  }
+
   // Duplicate hook prevention
   const normHook = output.hook.trim().replace(/\s+/g, ' ');
   if (recentHooks.some((h) => h.trim().replace(/\s+/g, ' ') === normHook)) {
@@ -327,73 +332,92 @@ export async function generateThreadsCopyWithGemini(
     required: ['hook', 'parts', 'hashtags', 'image_headline', 'image_subtext', 'alt_text', 'topic_type'],
   };
 
-  const res = await fetch(endpoint, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: systemInstruction }] },
-      contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
-      generationConfig: {
-        temperature: 0.4,
-        responseMimeType: 'application/json',
-        responseSchema,
-      },
-    }),
-    signal: AbortSignal.timeout(15000),
-  });
+  const callGeminiOnce = async (extraReminder?: string): Promise<GeneratedThreadsContent> => {
+    const promptWithReminder = extraReminder
+      ? `${userPrompt}\n\n[필수 재작성 지시]: ${extraReminder}`
+      : userPrompt;
 
-  if (!res.ok) {
-    throw new Error(`Gemini API HTTP ${res.status}`);
-  }
-  const data = (await res.json()) as any;
-  const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (!rawText) {
-    throw new Error('Gemini API 응답 본문이 비어 있습니다.');
-  }
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: systemInstruction }] },
+        contents: [{ role: 'user', parts: [{ text: promptWithReminder }] }],
+        generationConfig: {
+          temperature: 0.45,
+          responseMimeType: 'application/json',
+          responseSchema,
+        },
+      }),
+      signal: AbortSignal.timeout(15000),
+    });
 
-  const parsed = JSON.parse(rawText) as any;
-  const cleanTags = (parsed.hashtags || [])
-    .map((t: any) => String(t).replace(/^#+/, '').trim())
-    .filter(Boolean)
-    .slice(0, 1);
+    if (!res.ok) {
+      throw new Error(`Gemini API HTTP ${res.status}`);
+    }
+    const data = (await res.json()) as any;
+    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+    if (!rawText) {
+      throw new Error('Gemini API 응답 본문이 비어 있습니다.');
+    }
 
-  const rawParts: string[] = Array.isArray(parsed.parts) && parsed.parts.length > 0
-    ? parsed.parts
-    : [String(parsed.body || '')];
+    const parsed = JSON.parse(rawText) as any;
+    const cleanTags = (parsed.hashtags || [])
+      .map((t: any) => String(t).replace(/^#+/, '').trim())
+      .filter(Boolean)
+      .slice(0, 1);
 
-  const cleanParts = rawParts
-    .map((p) =>
-      String(p || '')
-        .replace(/https?:\/\/[^\s]+/g, '')
-        .replace(/[✔📌👆👇🔍🔥※💡🎉⭐🌟]/g, '')
-        .replace(/\n{3,}/g, '\n\n')
-        .trim()
-        .slice(0, 480)
-    )
-    .filter(Boolean)
-    .slice(0, pattern === 'thread3' ? 3 : 1);
+    const rawParts: string[] = Array.isArray(parsed.parts) && parsed.parts.length > 0
+      ? parsed.parts
+      : [String(parsed.body || '')];
 
-  const cleanHook = String(parsed.hook || cleanParts[0] || '').trim();
-  const bodyText = cleanParts.join('\n---\n');
+    const cleanParts = rawParts
+      .map((p) =>
+        String(p || '')
+          .replace(/https?:\/\/[^\s]+/g, '')
+          .replace(/[✔📌👆👇🔍🔥※💡🎉⭐🌟]/g, '')
+          .replace(/\n{3,}/g, '\n\n')
+          .trim()
+          .slice(0, 480)
+      )
+      .filter(Boolean)
+      .slice(0, pattern === 'thread3' ? 3 : 1);
 
-  const candidate: GeneratedThreadsContent = {
-    hook: cleanHook,
-    body: bodyText,
-    parts: cleanParts,
-    hashtags: cleanTags.length > 0 ? cleanTags : ['지역사랑상품권'],
-    image_headline: String(parsed.image_headline || '').trim(),
-    image_subtext: String(parsed.image_subtext || '').trim(),
-    alt_text: String(parsed.alt_text || '').trim(),
-    topic_type: params.sourceData.topicType,
-    generator: 'gemini',
+    const cleanHook = String(parsed.hook || cleanParts[0] || '').trim();
+    const bodyText = cleanParts.join('\n---\n');
+
+    return {
+      hook: cleanHook,
+      body: bodyText,
+      parts: cleanParts,
+      hashtags: cleanTags.length > 0 ? cleanTags : ['지역사랑상품권'],
+      image_headline: String(parsed.image_headline || '').trim(),
+      image_subtext: String(parsed.image_subtext || '').trim(),
+      alt_text: String(parsed.alt_text || '').trim(),
+      topic_type: params.sourceData.topicType,
+      generator: 'gemini',
+    };
   };
 
-  const validation = validateGeneratedThreadsContent(
+  let candidate = await callGeminiOnce();
+  let validation = validateGeneratedThreadsContent(
     candidate,
     params.sourceData,
     params.targetUrl,
     params.recentHooks
   );
+  if (!validation.ok) {
+    // 1 automatic corrective retry with exact validation feedback
+    candidate = await callGeminiOnce(
+      `이전 초안이 검증에 실패함(${validation.errors.join(' / ')}). 모든 문장을 반드시 "~함.", "~임.", "~더라.", "~나음." 음슴체로만 쓰고 존댓말("~입니다/~합니다/~하세요")은 1글자도 쓰지 마.`
+    );
+    validation = validateGeneratedThreadsContent(
+      candidate,
+      params.sourceData,
+      params.targetUrl,
+      params.recentHooks
+    );
+  }
   if (!validation.ok) {
     throw new Error(`Gemini 생성 검증 실패: ${validation.errors.join(' / ')}`);
   }
