@@ -175,6 +175,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
     try {
       const sql = getNeonSql(env);
       if (text.startsWith('/queue')) {
+        const schedule = await getSchedule(env);
         const pending = (await sql`
           SELECT * FROM threads_posts
           WHERE status IN ('pending_approval', 'draft')
@@ -185,7 +186,9 @@ export const POST: APIRoute = async ({ request, locals }) => {
           await sendTelegramText(env, chatId, '📭 현재 승인 대기 중인 스레드 초안이 없습니다.');
         } else {
           for (const p of pending) {
-            await sendTelegramApprovalCard(env, p);
+            await sendTelegramApprovalCard(env, p, {
+              autoApproveMinutes: schedule.auto_publish_enabled ? 10 : undefined,
+            });
           }
         }
       } else if (text.startsWith('/status')) {

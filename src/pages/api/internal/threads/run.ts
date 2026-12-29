@@ -33,9 +33,11 @@ export const POST: APIRoute = async ({ request, locals }) => {
   try {
     const body = (await request.json().catch(() => ({}))) as {
       task?: 'generate' | 'publish' | 'metrics' | 'all';
+      slot?: number;
     };
     const task = body.task || 'all';
-    const result = await runScheduledJob(env, task);
+    const slot = body.slot ? Number(body.slot) : undefined;
+    const result = await runScheduledJob(env, task, slot);
     await addThreadsLog(env, {
       eventType: `cron_${task}`,
       level: 'info',

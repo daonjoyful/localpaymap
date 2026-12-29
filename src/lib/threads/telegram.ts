@@ -61,7 +61,7 @@ async function tgCall(botToken: string, method: string, payload: Record<string, 
   return json.result;
 }
 
-export function formatApprovalMessageHtml(post: ThreadsPost): string {
+export function formatApprovalMessageHtml(post: ThreadsPost, autoApproveMinutes?: number): string {
   const sd = post.source_data || ({} as any);
   const fcStatus = sd?.factCheck?.status;
   let statusBadge = '📘 상시 정보성';
@@ -78,6 +78,11 @@ export function formatApprovalMessageHtml(post: ThreadsPost): string {
       ? `\n\n#${escapeHtml(String(post.hashtags[0]).replace(/^#+/, ''))}`
       : '';
 
+  const footerHint =
+    autoApproveMinutes && fcStatus !== 'mismatch'
+      ? `⏰ <b>${autoApproveMinutes}분 내 [반려/삭제] 반응이 없으면 예약 시각에 자동 발행됩니다.</b>`
+      : `아래 버튼으로 바로 승인(예약) 또는 즉시 발행하세요.`;
+
   return [
     `📝 <b>[로컬페이맵 Threads 승인 요청]</b>`,
     `• 예약 시각: <b>${escapeHtml(fmtKst(post.scheduled_at))}</b>`,
@@ -88,16 +93,20 @@ export function formatApprovalMessageHtml(post: ThreadsPost): string {
     `──────────────`,
     `${escapeHtml(post.body_text)}${tagLine}`,
     `──────────────`,
-    `아래 버튼으로 바로 승인(예약) 또는 즉시 발행하세요.`,
+    footerHint,
   ].join('\n');
 }
 
-export async function sendTelegramApprovalCard(env: any, post: ThreadsPost): Promise<{ ok: boolean; messageId?: number; error?: string }> {
+export async function sendTelegramApprovalCard(
+  env: any,
+  post: ThreadsPost,
+  opts: { autoApproveMinutes?: number } = {}
+): Promise<{ ok: boolean; messageId?: number; error?: string }> {
   const cfg = getTelegramConfig(env);
   if (!cfg.configured) return { ok: false, error: 'Telegram 미설정' };
 
   try {
-    const text = formatApprovalMessageHtml(post);
+    const text = formatApprovalMessageHtml(post, opts.autoApproveMinutes);
     const result = await tgCall(cfg.botToken, 'sendMessage', {
       chat_id: cfg.chatId,
       text,
@@ -110,7 +119,7 @@ export async function sendTelegramApprovalCard(env: any, post: ThreadsPost): Pro
             { text: '🚀 지금 즉시 발행', callback_data: `tg:publish:${post.id}` },
           ],
           [
-            { text: '❌ 반려', callback_data: `tg:reject:${post.id}` },
+            { text: opts.autoApproveMinutes ? '🛑 자동발행 취소(반려)' : '❌ 반려', callback_data: `tg:reject:${post.id}` },
             { text: '🗑 삭제', callback_data: `tg:delete:${post.id}` },
           ],
         ],

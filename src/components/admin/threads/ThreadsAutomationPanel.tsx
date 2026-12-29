@@ -1369,16 +1369,16 @@ export default function ThreadsAutomationPanel({ regions, onNotify }: Props) {
 
                   <label className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
                     <div>
-                      <strong className="text-slate-900 block">관리자 승인 후 발행 (권장 기본 ON)</strong>
-                      <span className="text-slate-500">매일 11:30 초안 생성 후 승인 대기 큐에 쌓입니다.</span>
+                      <strong className="text-slate-900 block">텔레그램 승인 요청 후 발행 (기본 ON)</strong>
+                      <span className="text-slate-500">각 발행 시각 20분 전(08:10 · 11:40 · 19:10) 초안을 생성해 텔레그램 승인 카드를 보냅니다.</span>
                     </div>
                     <input type="checkbox" checked={schedule.approval_mode} onChange={(e) => setSchedule({ ...schedule, approval_mode: e.target.checked })} className="w-4 h-4 accent-sky-600" />
                   </label>
 
                   <label className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
                     <div>
-                      <strong className="text-slate-900 block">완전 자동 발행 모드 (기본 OFF)</strong>
-                      <span className="text-slate-500">승인 모드를 끄고 이 옵션을 켤 때만 예약 시간에 자동 발행됩니다.</span>
+                      <strong className="text-slate-900 block">10분 무응답 시 자동 승인·발행</strong>
+                      <span className="text-slate-500">텔레그램 전송 후 10분 내 [반려/삭제] 반응이 없으면 예약 시각에 자동 발행합니다. (팩트체크 불일치는 자동 차단)</span>
                     </div>
                     <input type="checkbox" checked={schedule.auto_publish_enabled} onChange={(e) => setSchedule({ ...schedule, auto_publish_enabled: e.target.checked })} className="w-4 h-4 accent-amber-600" />
                   </label>

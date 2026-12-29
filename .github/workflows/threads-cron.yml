@@ -2,15 +2,16 @@ name: LocalPayMap Threads Automation Cron
 
 on:
   schedule:
-    # 07:30 KST = 22:30 UTC (daily batch draft generation for all slots)
-    - cron: '30 22 * * *'
-    # 08:30 KST = 23:30 UTC (Slot 1 morning publish)
+    # Slot 1: 08:10 KST (23:10 UTC) generate & send Telegram -> 08:30 KST (23:30 UTC) publish if approved or 10min no reply
+    - cron: '10 23 * * *'
     - cron: '30 23 * * *'
-    # 12:00 KST = 03:00 UTC (Slot 2 lunch publish)
+    # Slot 2: 11:40 KST (02:40 UTC) generate & send Telegram -> 12:00 KST (03:00 UTC) publish if approved or 10min no reply
+    - cron: '40 2 * * *'
     - cron: '0 3 * * *'
-    # 19:30 KST = 10:30 UTC (Slot 3 evening publish)
+    # Slot 3: 19:10 KST (10:10 UTC) generate & send Telegram -> 19:30 KST (10:30 UTC) publish if approved or 10min no reply
+    - cron: '10 10 * * *'
     - cron: '30 10 * * *'
-    # 23:00 KST = 14:00 UTC (daily insights metrics & 60-day token auto-refresh)
+    # 23:00 KST (14:00 UTC) daily insights metrics & 60-day token auto-refresh
     - cron: '0 14 * * *'
   workflow_dispatch:
     inputs:
@@ -18,6 +19,10 @@ on:
         description: 'Task to run (generate, publish, metrics, all)'
         required: true
         default: 'all'
+      slot:
+        description: 'Optional slot number (1, 2, or 3)'
+        required: false
+        default: ''
 
 jobs:
   trigger:
@@ -32,20 +37,26 @@ jobs:
             exit 0
           fi
           TASK="${{ github.event.inputs.task }}"
+          SLOT="${{ github.event.inputs.slot }}"
           if [ -z "$TASK" ]; then
-            if [ "${{ github.event.schedule }}" = "30 22 * * *" ]; then
-              TASK="generate"
-            elif [ "${{ github.event.schedule }}" = "0 14 * * *" ]; then
-              TASK="metrics"
-            else
-              TASK="publish"
-            fi
+            case "${{ github.event.schedule }}" in
+              "10 23 * * *") TASK="generate"; SLOT="1" ;;
+              "40 2 * * *")  TASK="generate"; SLOT="2" ;;
+              "10 10 * * *") TASK="generate"; SLOT="3" ;;
+              "0 14 * * *")  TASK="metrics" ;;
+              *)             TASK="publish" ;;
+            esac
+          fi
+          if [ -n "$SLOT" ]; then
+            PAYLOAD="{\"task\":\"${TASK}\",\"slot\":${SLOT}}"
+          else
+            PAYLOAD="{\"task\":\"${TASK}\"}"
           fi
           HTTP_CODE=$(curl -sS -o /tmp/res.json -w "%{http_code}" -X POST \
             "https://localpay.fairy93.com/api/internal/threads/run" \
             -H "Content-Type: application/json" \
             -H "X-Cron-Secret: ${CRON_SECRET}" \
-            -d "{\"task\":\"${TASK}\"}")
-          echo "task=${TASK} http=${HTTP_CODE}"
+            -d "${PAYLOAD}")
+          echo "task=${TASK} slot=${SLOT:-all} http=${HTTP_CODE}"
           cat /tmp/res.json
           test "$HTTP_CODE" -ge 200 -a "$HTTP_CODE" -lt 300

@@ -156,7 +156,9 @@ export async function generateDraftPost(
 
   const post = inserted[0];
   if (initialStatus === 'pending_approval') {
-    await sendTelegramApprovalCard(env, post).catch(() => {});
+    await sendTelegramApprovalCard(env, post, {
+      autoApproveMinutes: schedule.auto_publish_enabled ? 10 : undefined,
+    }).catch(() => {});
   }
   await addThreadsLog(env, {
     postId: post.id,
@@ -516,7 +518,8 @@ export async function collectMetricsAndRefreshTokens(env: any): Promise<{
 
 export async function runScheduledJob(
   env: any,
-  task: 'generate' | 'publish' | 'metrics' | 'all'
+  task: 'generate' | 'publish' | 'metrics' | 'all',
+  slotOverride?: number
 ): Promise<Record<string, unknown>> {
   const envEnabled = String(env?.THREADS_AUTOMATION_ENABLED || 'false').toLowerCase() === 'true';
   const schedule = await getSchedule(env);
@@ -533,9 +536,15 @@ export async function runScheduledJob(
   const result: Record<string, unknown> = { skipped: false, task };
 
   if (task === 'generate' || task === 'all') {
-    const slots = Math.min(3, Math.max(1, schedule.posts_per_day || 1));
+    const maxSlots = Math.min(3, Math.max(1, schedule.posts_per_day || 1));
+    const slotsToRun =
+      slotOverride && slotOverride >= 1 && slotOverride <= 3
+        ? slotOverride <= maxSlots
+          ? [slotOverride]
+          : []
+        : Array.from({ length: maxSlots }, (_, i) => i + 1);
     const generatedIds: string[] = [];
-    for (let slot = 1; slot <= slots; slot++) {
+    for (const slot of slotsToRun) {
       const r = await generateDraftPost(env, { slot, manual: false });
       if (r.created) generatedIds.push(r.post.id);
     }
@@ -544,19 +553,40 @@ export async function runScheduledJob(
 
   if (task === 'publish' || task === 'all') {
     const sql = getNeonSql(env);
-    // Respect approval_mode: only publish 'approved'/'scheduled' (and never unapproved if approval_mode=true)
-    const duePosts = (await sql`
-      SELECT id FROM threads_posts
-      WHERE status IN ('approved', 'scheduled')
-        AND scheduled_at IS NOT NULL
-        AND scheduled_at <= NOW()
-      ORDER BY scheduled_at ASC
-      LIMIT ${Math.min(3, Math.max(1, schedule.posts_per_day || 1))}
-    `) as Array<{ id: string }>;
+    const maxDaily = Math.min(3, Math.max(1, schedule.posts_per_day || 1));
+    // If auto_publish_enabled=true, pending_approval posts with no rejection/deletion for >= 10 min are auto-approved and published
+    const duePosts = (schedule.auto_publish_enabled
+      ? await sql`
+          SELECT id, status FROM threads_posts
+          WHERE (
+            status IN ('approved', 'scheduled')
+            OR (status = 'pending_approval' AND created_at <= NOW() - INTERVAL '10 minutes')
+          )
+            AND scheduled_at IS NOT NULL
+            AND scheduled_at <= NOW()
+          ORDER BY scheduled_at ASC
+          LIMIT ${maxDaily}
+        `
+      : await sql`
+          SELECT id, status FROM threads_posts
+          WHERE status IN ('approved', 'scheduled')
+            AND scheduled_at IS NOT NULL
+            AND scheduled_at <= NOW()
+          ORDER BY scheduled_at ASC
+          LIMIT ${maxDaily}
+        `) as Array<{ id: string; status: string }>;
 
     const published: string[] = [];
     const failed: string[] = [];
     for (const p of duePosts) {
+      if (p.status === 'pending_approval') {
+        await addThreadsLog(env, {
+          postId: p.id,
+          eventType: 'auto_approved_10m_timeout',
+          level: 'info',
+          message: '텔레그램 10분 무응답으로 자동 승인 처리 후 발행을 진행합니다.',
+        });
+      }
       const res = await publishPostSafely(env, p.id, { actor: 'cron-worker', isScheduledRun: true });
       if (res.ok) published.push(p.id);
       else failed.push(`${p.id}: ${res.error}`);

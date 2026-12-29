@@ -46,7 +46,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
     }
 
     if (body.action === 'send_pending_queue') {
-      const sql = getNeonSql(env);
+      const [sql, schedule] = [getNeonSql(env), await import('../../../../lib/threads/db').then((m) => m.getSchedule(env))];
       const pending = (await sql`
         SELECT * FROM threads_posts
         WHERE status IN ('pending_approval', 'draft')
@@ -58,7 +58,9 @@ export const POST: APIRoute = async ({ request, locals }) => {
       }
       let sent = 0;
       for (const p of pending) {
-        const r = await sendTelegramApprovalCard(env, p);
+        const r = await sendTelegramApprovalCard(env, p, {
+          autoApproveMinutes: schedule.auto_publish_enabled ? 10 : undefined,
+        });
         if (r.ok) sent++;
       }
       return json({ ok: true, sent, message: `승인 대기 초안 ${sent}건을 텔레그램으로 전송했습니다.` });
