@@ -174,7 +174,15 @@ export async function getSchedule(env: any): Promise<ThreadsSchedule> {
 export async function updateSchedule(env: any, patch: Partial<ThreadsSchedule>): Promise<ThreadsSchedule> {
   const current = await getSchedule(env);
   const sql = getNeonSql(env);
-  const postsPerDay = Math.min(2, Math.max(1, Number(patch.posts_per_day ?? current.posts_per_day) || 1));
+  const postsPerDay = Math.min(3, Math.max(1, Number(patch.posts_per_day ?? current.posts_per_day) || 1));
+  if (postsPerDay > 2) {
+    try {
+      await sql.query(`ALTER TABLE threads_schedules DROP CONSTRAINT IF EXISTS threads_schedules_posts_per_day_check`);
+      await sql.query(`ALTER TABLE threads_schedules ADD CONSTRAINT threads_schedules_posts_per_day_check CHECK (posts_per_day BETWEEN 1 AND 3)`);
+    } catch {
+      // ignore if constraint already updated
+    }
+  }
   const rows = (await sql`
     UPDATE threads_schedules
     SET
@@ -420,9 +428,9 @@ export async function ensureThreadsSchema(env: any): Promise<string[]> {
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
       account_id UUID REFERENCES threads_accounts(id) ON DELETE SET NULL,
       timezone TEXT NOT NULL DEFAULT 'Asia/Seoul',
-      generate_time TEXT NOT NULL DEFAULT '11:30',
-      publish_time TEXT NOT NULL DEFAULT '12:00',
-      posts_per_day SMALLINT NOT NULL DEFAULT 1 CHECK (posts_per_day BETWEEN 1 AND 2),
+      generate_time TEXT NOT NULL DEFAULT '07:30',
+      publish_time TEXT NOT NULL DEFAULT '08:30',
+      posts_per_day SMALLINT NOT NULL DEFAULT 3 CHECK (posts_per_day BETWEEN 1 AND 3),
       approval_mode BOOLEAN NOT NULL DEFAULT TRUE,
       auto_publish_enabled BOOLEAN NOT NULL DEFAULT FALSE,
       is_enabled BOOLEAN NOT NULL DEFAULT FALSE,

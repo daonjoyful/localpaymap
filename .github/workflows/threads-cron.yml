@@ -2,12 +2,16 @@ name: LocalPayMap Threads Automation Cron
 
 on:
   schedule:
-    # 11:30 KST = 02:30 UTC (daily draft generation)
-    - cron: '30 2 * * *'
-    # Hourly check for due approved/scheduled posts
-    - cron: '0 * * * *'
-    # 00:30 KST = 15:30 UTC (daily metrics sync & token expiry check)
-    - cron: '30 15 * * *'
+    # 07:30 KST = 22:30 UTC (daily batch draft generation for all slots)
+    - cron: '30 22 * * *'
+    # 08:30 KST = 23:30 UTC (Slot 1 morning publish)
+    - cron: '30 23 * * *'
+    # 12:00 KST = 03:00 UTC (Slot 2 lunch publish)
+    - cron: '0 3 * * *'
+    # 19:30 KST = 10:30 UTC (Slot 3 evening publish)
+    - cron: '30 10 * * *'
+    # 23:00 KST = 14:00 UTC (daily insights metrics & 60-day token auto-refresh)
+    - cron: '0 14 * * *'
   workflow_dispatch:
     inputs:
       task:
@@ -29,9 +33,9 @@ jobs:
           fi
           TASK="${{ github.event.inputs.task }}"
           if [ -z "$TASK" ]; then
-            if [ "${{ github.event.schedule }}" = "30 2 * * *" ]; then
+            if [ "${{ github.event.schedule }}" = "30 22 * * *" ]; then
               TASK="generate"
-            elif [ "${{ github.event.schedule }}" = "30 15 * * *" ]; then
+            elif [ "${{ github.event.schedule }}" = "0 14 * * *" ]; then
               TASK="metrics"
             else
               TASK="publish"

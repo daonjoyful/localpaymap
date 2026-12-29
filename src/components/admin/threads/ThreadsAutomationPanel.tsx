@@ -1285,10 +1285,11 @@ export default function ThreadsAutomationPanel({ regions, onNotify }: Props) {
                     <input type="time" value={schedule.publish_time} onChange={(e) => setSchedule({ ...schedule, publish_time: e.target.value })} className="w-full px-3 py-2 rounded-lg border border-slate-200" />
                   </div>
                   <div>
-                    <label className="block font-bold text-slate-600 mb-1">하루 발행 상한</label>
+                    <label className="block font-bold text-slate-600 mb-1">하루 발행 상한 (시간대 자동 분산)</label>
                     <select value={schedule.posts_per_day} onChange={(e) => setSchedule({ ...schedule, posts_per_day: Number(e.target.value) })} className="w-full px-3 py-2 rounded-lg border border-slate-200">
-                      <option value={1}>하루 1개 (초기 14일 테스트 권장)</option>
-                      <option value={2}>하루 2개 (확대 운영)</option>
+                      <option value={1}>하루 1개 (12:00 단일)</option>
+                      <option value={2}>하루 2개 (12:00 · 19:30)</option>
+                      <option value={3}>하루 3개 (08:30 · 12:00 · 19:30 · 정보성 추천)</option>
                     </select>
                   </div>
                   <div>

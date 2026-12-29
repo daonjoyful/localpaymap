@@ -25,6 +25,16 @@ import type { ThreadsPost, ThreadsTopicType } from './types';
 
 const MAX_RETRIES = 3;
 
+function getSlotPublishTimeKst(postsPerDay: number, slot: number, fallbackTime: string): string {
+  if (postsPerDay >= 3) {
+    return (['08:30', '12:00', '19:30'])[slot - 1] || '19:30';
+  }
+  if (postsPerDay === 2) {
+    return (['12:00', '19:30'])[slot - 1] || '19:30';
+  }
+  return /^\d{2}:\d{2}$/.test(fallbackTime) ? fallbackTime : '12:00';
+}
+
 function buildScheduledIsoKst(dateStr: string, hhmm: string): string {
   const cleanTime = /^\d{2}:\d{2}$/.test(hhmm) ? hhmm : '12:00';
   return new Date(`${dateStr}T${cleanTime}:00+09:00`).toISOString();
@@ -49,7 +59,7 @@ export async function generateDraftPost(
   ]);
 
   const kst = getKstNow(opts.dateStr);
-  const slot = Math.min(2, Math.max(1, opts.slot || 1));
+  const slot = Math.min(3, Math.max(1, opts.slot || 1));
   const idempotencyKey = opts.manual
     ? `manual-${kst.compactDate}-${slot}-${Date.now().toString(36)}`
     : `daily-${kst.compactDate}-slot${slot}`;
@@ -66,6 +76,7 @@ export async function generateDraftPost(
 
   const selection = await selectTopicAndStructuredData(env, {
     dateStr: kst.dateStr,
+    slot,
     forcedTopic: opts.forcedTopic,
     forcedRegionId: opts.forcedRegionId,
     recent90Days: recent90,
@@ -100,7 +111,8 @@ export async function generateDraftPost(
     !opts.manual && !schedule.approval_mode && schedule.auto_publish_enabled && !blockedForAutoSchedule
       ? 'scheduled'
       : 'pending_approval';
-  const scheduledAt = buildScheduledIsoKst(kst.dateStr, schedule.publish_time);
+  const slotTime = getSlotPublishTimeKst(schedule.posts_per_day || 1, slot, schedule.publish_time);
+  const scheduledAt = buildScheduledIsoKst(kst.dateStr, slotTime);
 
   const enrichedSource = {
     ...selection.sourceData,
@@ -182,9 +194,9 @@ export async function publishPostSafely(
     return { ok: false, error: 'TOKEN_ENCRYPTION_KEY 시크릿이 설정되지 않았습니다.' };
   }
 
-  // Enforce daily publish limit in code + DB
+  // Enforce daily publish limit in code + DB (max 3/day)
   const publishedToday = await countPublishedTodayKst(env);
-  const maxDaily = Math.min(2, Math.max(1, schedule.posts_per_day || 1));
+  const maxDaily = Math.min(3, Math.max(1, schedule.posts_per_day || 1));
   if (publishedToday >= maxDaily) {
     const msg = `일일 발행 상한(${maxDaily}건)에 도달해 발행을 중단했습니다.`;
     await addThreadsLog(env, { postId, accountId: account.id, eventType: 'publish_blocked', level: 'warn', message: msg });
@@ -513,7 +525,7 @@ export async function runScheduledJob(
   const result: Record<string, unknown> = { skipped: false, task };
 
   if (task === 'generate' || task === 'all') {
-    const slots = Math.min(2, Math.max(1, schedule.posts_per_day || 1));
+    const slots = Math.min(3, Math.max(1, schedule.posts_per_day || 1));
     const generatedIds: string[] = [];
     for (let slot = 1; slot <= slots; slot++) {
       const r = await generateDraftPost(env, { slot, manual: false });
@@ -531,7 +543,7 @@ export async function runScheduledJob(
         AND scheduled_at IS NOT NULL
         AND scheduled_at <= NOW()
       ORDER BY scheduled_at ASC
-      LIMIT ${Math.min(2, Math.max(1, schedule.posts_per_day || 1))}
+      LIMIT ${Math.min(3, Math.max(1, schedule.posts_per_day || 1))}
     `) as Array<{ id: string }>;
 
     const published: string[] = [];

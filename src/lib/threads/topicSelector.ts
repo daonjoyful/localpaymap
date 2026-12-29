@@ -72,6 +72,7 @@ export async function selectTopicAndStructuredData(
   env: any,
   opts: {
     dateStr?: string;
+    slot?: number;
     forcedTopic?: ThreadsTopicType;
     forcedRegionId?: string;
     recent90Days: Array<{ region_code: string; topic_type: string; title: string; hook: string }>;
@@ -104,14 +105,41 @@ export async function selectTopicAndStructuredData(
     seasonalPriority = 'year_end_tax';
   }
 
-  // Pick topic type (weekday rotation + month-end protection + seasonal boost if not forced)
+  // Pick topic type (weekday rotation + slot diversity for 2~3/day + month-end protection)
+  const slotNum = Math.min(3, Math.max(1, opts.slot || 1));
   let topicType: ThreadsTopicType = opts.forcedTopic || WEEKDAY_DEFAULT_TOPIC[kst.weekday] || 'region';
-  if (!opts.forcedTopic && !opts.forcedRegionId && seasonalPriority === 'month_end_prep') {
-    // At month-end (25일~말일), avoid volatile regional rates that expire/change on the 1st of next month
-    const monthEndSafeTopics: ThreadsTopicType[] = ['guide', 'app', 'guide', 'app', 'guide', 'app', 'guide'];
-    topicType = monthEndSafeTopics[kst.dayOfMonth % monthEndSafeTopics.length] || 'guide';
-  } else if (!opts.forcedTopic && seasonalPriority === 'year_end_tax' && kst.weekday === 0) {
-    topicType = 'calculator';
+  if (!opts.forcedTopic && !opts.forcedRegionId) {
+    if (seasonalPriority === 'month_end_prep') {
+      // At month-end (25일~말일), rotate evergreen informational topics across slots 1/2/3 without volatile rates
+      const monthEndSlotTopics: ThreadsTopicType[] = ['guide', 'app', 'guide'];
+      topicType = monthEndSlotTopics[(slotNum - 1 + kst.dayOfMonth) % monthEndSlotTopics.length] || 'guide';
+    } else if (slotNum === 2) {
+      // Slot 2 (12:00): distinct midday topic (app / travel / calculator)
+      const slot2Map: Record<number, ThreadsTopicType> = {
+        0: 'app',
+        1: 'travel',
+        2: 'app',
+        3: 'calculator',
+        4: 'travel',
+        5: 'app',
+        6: 'guide',
+      };
+      topicType = slot2Map[kst.weekday] || 'app';
+    } else if (slotNum === 3) {
+      // Slot 3 (19:30): distinct evening informational/savings topic
+      const slot3Map: Record<number, ThreadsTopicType> = {
+        0: 'calculator',
+        1: 'guide',
+        2: 'calculator',
+        3: 'guide',
+        4: 'app',
+        5: 'guide',
+        6: 'travel',
+      };
+      topicType = slot3Map[kst.weekday] || 'guide';
+    } else if (seasonalPriority === 'year_end_tax' && kst.weekday === 0) {
+      topicType = 'calculator';
+    }
   }
 
   const activeRegions = regions.filter((r) => !r.isHidden);
@@ -135,7 +163,7 @@ export async function selectTopicAndStructuredData(
     if (fresh.length === 0 && verifiedPool.length > 0) {
       duplicateWarning = '해당 조건의 미사용 지역이 소진되어 90일 내 사용 이력이 있는 지역이 선택되었습니다.';
     }
-    const seed = Number(kst.compactDate) % Math.max(1, pool.length);
+    const seed = (Number(kst.compactDate) + slotNum * 7) % Math.max(1, pool.length);
     return pool[seed] || activeRegions[0];
   };
 
@@ -253,7 +281,7 @@ export async function selectTopicAndStructuredData(
     const usedApps = new Set(opts.recent90Days.filter((x) => x.topic_type === 'app').map((x) => x.region_code));
     const freshApps = apps.filter((a) => !usedApps.has(`app-${a.id}`));
     const pool = freshApps.length > 0 ? freshApps : apps;
-    const app = pool[Number(kst.compactDate) % Math.max(1, pool.length)] || apps[0];
+    const app = pool[(Number(kst.compactDate) + slotNum * 3) % Math.max(1, pool.length)] || apps[0];
     const linkedCount = activeRegions.filter((r) => r.appId === app.id).length;
     sourcePath = `/apps/${app.id}`;
     regionCode = `app-${app.id}`;
@@ -275,7 +303,7 @@ export async function selectTopicAndStructuredData(
     const usedArticles = new Set(opts.recent90Days.filter((x) => x.topic_type === 'guide').map((x) => x.region_code));
     const freshArts = articles.filter((a) => !usedArticles.has(`guide-${a.slug}`));
     const artPool = freshArts.length > 0 ? freshArts : articles;
-    const art = artPool[Number(kst.compactDate) % Math.max(1, artPool.length)];
+    const art = artPool[(Number(kst.compactDate) + slotNum * 3) % Math.max(1, artPool.length)];
     sourcePath = art ? `/articles/${art.slug}` : '/guide';
     regionCode = art ? `guide-${art.slug}` : 'guide-main';
     regionName = art ? art.category : '이용 가이드';
