@@ -41,7 +41,7 @@ interface Props {
   live30m: { total: number; pages: Array<{ path: string; title: string; count: number }> };
   settings: SiteSettings;
   naverReport: NaverSearchReport | null;
-  onOpenVisitsTab: () => void;
+  onOpenVisitsTab: (sourceFilter?: string) => void;
   onRefreshOverview: () => Promise<void>;
   onNotify: (msg: string, type?: 'ok' | 'err') => void;
 }
@@ -319,6 +319,62 @@ export default function AnalyticsPanel({
     return null;
   }, [gaData, analytics.viewsDiff, analytics.viewsDiffPct]);
 
+  const platformCards = useMemo(() => {
+    const useGa = Boolean(gaData?.configured && !gaData.error && gaData.platforms && gaData.platforms.length > 0);
+    if (useGa) {
+      const list = gaData!.platforms!;
+      const total = list.reduce((acc, p) => acc + p.sessions, 0);
+      return {
+        mode: 'GA4 세션' as const,
+        total,
+        items: list.map((p) => ({
+          key: p.key,
+          label: p.label,
+          count: p.sessions,
+          pct: total > 0 ? ((p.sessions / total) * 100).toFixed(1) : '0.0',
+          filterKey: p.key === 'naver' ? 'naver-search' : p.key,
+          sub: '',
+        })),
+      };
+    }
+
+    const srcMap = new Map<string, number>();
+    for (const s of analytics.topSources) {
+      srcMap.set(s.key, s.count);
+    }
+    const naverSearch = srcMap.get('naver-search') || 0;
+    const naverOther = srcMap.get('naver-other') || 0;
+    const naver = naverSearch + naverOther;
+    const google = srcMap.get('google') || 0;
+    const daum = srcMap.get('daum') || 0;
+    const bing = srcMap.get('bing') || 0;
+    const ai =
+      (srcMap.get('chatgpt') || 0) +
+      (srcMap.get('gemini') || 0) +
+      (srcMap.get('claude') || 0) +
+      (srcMap.get('perplexity') || 0);
+    const other = (srcMap.get('other') || 0) + (srcMap.get('nate') || 0) + ai;
+    const direct = srcMap.get('direct') || 0;
+
+    const raw = [
+      { key: 'naver', label: '네이버', count: naver, filterKey: 'naver-search', sub: naverSearch > 0 ? `검색 ${naverSearch}` : '' },
+      { key: 'google', label: '구글', count: google, filterKey: 'google', sub: '' },
+      { key: 'daum', label: '다음·카카오', count: daum, filterKey: 'daum', sub: '' },
+      { key: 'bing', label: '빙 (Bing)', count: bing, filterKey: 'bing', sub: '' },
+      { key: 'other', label: '기타·SNS·AI', count: other, filterKey: ai > 0 ? 'chatgpt' : 'other', sub: ai > 0 ? `AI ${ai}` : '' },
+      { key: 'direct', label: '직접 방문', count: direct, filterKey: 'direct', sub: '' },
+    ];
+    const total = raw.reduce((acc, r) => acc + r.count, 0);
+    return {
+      mode: '자체 집계' as const,
+      total,
+      items: raw.map((r) => ({
+        ...r,
+        pct: total > 0 ? ((r.count / total) * 100).toFixed(1) : '0.0',
+      })),
+    };
+  }, [gaData, analytics.topSources]);
+
   const maxGaPv = Math.max(1, ...(gaData?.daily || []).map((d) => d.views));
 
   const exportCsv = () => {
@@ -473,7 +529,7 @@ export default function AnalyticsPanel({
             </button>
             <button
               type="button"
-              onClick={onOpenVisitsTab}
+              onClick={() => onOpenVisitsTab()}
               className="rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-bold text-white hover:bg-slate-800"
             >
               유입 출처·AI 로그 →
@@ -621,6 +677,35 @@ export default function AnalyticsPanel({
         </div>
       </div>
 
+      {/* 2.5 Always-visible Search Engine / Platform 6-Card Grid (GA4 or Local KV auto-switch) */}
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 space-y-3 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-extrabold text-slate-900">
+            검색엔진 · 플랫폼별 유입 현황 ({platformCards.mode} · {analytics.rangeLabel})
+          </h3>
+          <span className="text-[11px] text-slate-400">
+            카드를 클릭하면 해당 플랫폼의 개별 유입 로그로 바로 이동합니다
+          </span>
+        </div>
+        <div className="grid gap-3 grid-cols-2 md:grid-cols-3 lg:grid-cols-6">
+          {platformCards.items.map((p) => (
+            <button
+              key={p.key}
+              type="button"
+              onClick={() => onOpenVisitsTab(p.filterKey)}
+              className={`text-left rounded-xl border p-3.5 transition hover:shadow-sm cursor-pointer ${PLATFORM_STYLE[p.key] || PLATFORM_STYLE.direct}`}
+            >
+              <div className="flex items-center justify-between text-[11px] font-bold">
+                <span>{p.label}</span>
+                <span className="opacity-75 tabular-nums">{p.pct}%</span>
+              </div>
+              <p className="mt-1.5 text-xl font-black tabular-nums">{p.count.toLocaleString()}회</p>
+              {p.sub && <span className="text-[10px] opacity-75 font-semibold block mt-0.5">{p.sub}</span>}
+            </button>
+          ))}
+        </div>
+      </section>
+
       {/* 3. GA4 Full Report Section (shown when GA4 Data API is connected) */}
       {gaData?.configured && !gaData.error && (
         <div className="space-y-5">
@@ -687,34 +772,6 @@ export default function AnalyticsPanel({
                 })}
               </div>
             )}
-          </div>
-
-          {/* Search Engine / Platform 6-Card Grid */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-3 shadow-sm">
-            <h3 className="text-sm font-extrabold text-slate-900">
-              검색엔진 · 플랫폼별 유입 현황 (GA4 세션 · {analytics.rangeLabel})
-            </h3>
-            <div className="grid gap-3 grid-cols-2 md:grid-cols-3 lg:grid-cols-6">
-              {(() => {
-                const platforms = gaData.platforms || [];
-                const totalSess = platforms.reduce((acc, p) => acc + p.sessions, 0);
-                return platforms.map((p) => {
-                  const pct = totalSess ? ((p.sessions / totalSess) * 100).toFixed(1) : '0.0';
-                  return (
-                    <div
-                      key={p.key}
-                      className={`rounded-xl border p-3 ${PLATFORM_STYLE[p.key] || PLATFORM_STYLE.direct}`}
-                    >
-                      <div className="flex items-center justify-between text-[11px] font-bold">
-                        <span>{p.label}</span>
-                        <span className="opacity-75">{pct}%</span>
-                      </div>
-                      <p className="mt-1.5 text-lg font-black tabular-nums">{p.sessions.toLocaleString()}회</p>
-                    </div>
-                  );
-                });
-              })()}
-            </div>
           </div>
 
           {/* Sources TOP 10 + Popular Pages TOP 20 */}

@@ -2094,7 +2094,10 @@ export default function AdminConsole() {
             live30m={live30m}
             settings={data.settings}
             naverReport={data.naverReport}
-            onOpenVisitsTab={() => setTab('visits')}
+            onOpenVisitsTab={(sourceFilter) => {
+              if (sourceFilter) setVisitSourceFilter(sourceFilter);
+              setTab('visits');
+            }}
             onRefreshOverview={fetchOverview}
             onNotify={notify}
           />
