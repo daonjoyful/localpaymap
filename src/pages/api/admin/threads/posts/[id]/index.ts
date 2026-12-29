@@ -33,6 +33,9 @@ export const PATCH: APIRoute = async ({ params, request, locals }) => {
 
     const nextSourceData = {
       ...(existing.source_data || {}),
+      ...(body.source_data && typeof body.source_data === 'object'
+        ? { attachLinkReply: Boolean(body.source_data.attachLinkReply) }
+        : {}),
       manuallyReviewed: true,
     };
 

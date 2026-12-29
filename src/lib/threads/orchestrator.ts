@@ -323,9 +323,14 @@ export async function publishPostSafely(
       return { ok: false, error: 'Threads API 속도 제한(429)', rateLimited: true };
     }
 
-    // Step 3: Auto-attach 2/2 link reply when Post 1 omitted raw URL (Threads reach best practice)
+    // Step 3: Optional 2/2 link reply ONLY when explicitly enabled by admin (default OFF: profile link CTA prevents spam/scam flags)
     let replyPostId = '';
-    if (post.target_url && !post.body_text.includes('http://') && !post.body_text.includes('https://')) {
+    if (
+      post.source_data?.attachLinkReply === true &&
+      post.target_url &&
+      !post.body_text.includes('http://') &&
+      !post.body_text.includes('https://')
+    ) {
       try {
         const replyText = `👇 내 동네 최신 혜택·가맹점·앱 설치 한눈에 확인하기\n${post.target_url}`.slice(0, 500);
         const replyContainer = await createThreadsContainer({

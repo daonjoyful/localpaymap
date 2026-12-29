@@ -859,7 +859,7 @@ export default function ThreadsAutomationPanel({ regions, onNotify }: Props) {
                     </div>
                   </div>
                   <div>
-                    <label className="block font-bold text-slate-600 mb-1">연결 링크 (UTM 포함)</label>
+                    <label className="block font-bold text-slate-600 mb-1">참고 링크 (UTM 포함 · 기본은 프로필 링크 유도)</label>
                     <div className="flex gap-2">
                       <input
                         type="url"
@@ -871,6 +871,22 @@ export default function ThreadsAutomationPanel({ regions, onNotify }: Props) {
                         링크 확인 ↗
                       </a>
                     </div>
+                    <label className="mt-2 inline-flex items-center gap-2 text-[11px] text-slate-600 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(editingPost.source_data?.attachLinkReply)}
+                        onChange={(e) =>
+                          setEditingPost({
+                            ...editingPost,
+                            source_data: {
+                              ...(editingPost.source_data || {}),
+                              attachLinkReply: e.target.checked,
+                            },
+                          })
+                        }
+                      />
+                      <span>[선택] 발행 시 2/2 첫 댓글에 이 링크 자동 부착 (기본 OFF · 초기 계정은 프로필 유도 권장)</span>
+                    </label>
                   </div>
                   <div>
                     <label className="block font-bold text-slate-600 mb-1">이미지 대체 텍스트 (alt_text)</label>
