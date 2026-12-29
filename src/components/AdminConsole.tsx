@@ -29,6 +29,18 @@ type TabKey =
   | 'apps'
   | 'settings';
 
+type StatsRangeKey = 'today' | 'yesterday' | '7d' | '14d' | '30d' | '60d' | '90d';
+
+const STATS_RANGE_OPTIONS: Array<{ key: StatsRangeKey; label: string; shortLabel: string }> = [
+  { key: 'today', label: '당일', shortLabel: '당일' },
+  { key: 'yesterday', label: '전일', shortLabel: '전일' },
+  { key: '7d', label: '최근 7일', shortLabel: '7일' },
+  { key: '14d', label: '최근 14일', shortLabel: '14일' },
+  { key: '30d', label: '최근 30일', shortLabel: '30일' },
+  { key: '60d', label: '최근 60일', shortLabel: '60일' },
+  { key: '90d', label: '최근 90일', shortLabel: '90일' },
+];
+
 const SECTION_LABELS: Record<string, string> = {
   home: '메인 홈',
   gift: '상품권 상세',
@@ -125,7 +137,7 @@ export default function AdminConsole() {
   const [busyIndexing, setBusyIndexing] = useState(false);
 
   // Analytics state
-  const [statsRange, setStatsRange] = useState<1 | 7 | 14 | 30 | 60 | 90>(14);
+  const [statsRange, setStatsRange] = useState<StatsRangeKey>('14d');
 
   // Settings state
   const [settingsDraft, setSettingsDraft] = useState<SiteSettings | null>(null);
@@ -202,7 +214,30 @@ export default function AdminConsole() {
   // Aggregated Analytics
   const analytics = useMemo(() => {
     if (!data) return null;
-    const slice = data.stats.slice(-statsRange);
+    const allStats = data.stats || [];
+    let slice: DailyStats[] = [];
+    let prevSlice: DailyStats[] = [];
+    const rangeLabel = STATS_RANGE_OPTIONS.find((o) => o.key === statsRange)?.label || '최근 14일';
+
+    if (statsRange === 'today') {
+      slice = allStats.slice(-1);
+      prevSlice = allStats.slice(-2, -1);
+    } else if (statsRange === 'yesterday') {
+      slice = allStats.slice(-2, -1);
+      prevSlice = allStats.slice(-3, -2);
+    } else {
+      const n = Number(statsRange.replace('d', '')) || 14;
+      slice = allStats.slice(-n);
+      prevSlice = allStats.slice(-(n * 2), -n);
+    }
+
+    const prevViews = prevSlice.reduce((sum, d) => sum + (d.pageViews || 0), 0);
+    const dateRangeText =
+      slice.length === 1
+        ? slice[0].date
+        : slice.length > 1
+          ? `${slice[0].date} ~ ${slice[slice.length - 1].date}`
+          : '';
     let totalViews = 0;
     let totalAppClicks = 0;
     let totalMerchantClicks = 0;
@@ -291,8 +326,16 @@ export default function AdminConsole() {
 
     const maxDailyPv = Math.max(...slice.map((s) => s.pageViews || 0), 1);
 
+    const viewsDiff = totalViews - prevViews;
+    const viewsDiffPct = prevViews > 0 ? Math.round((viewsDiff / prevViews) * 100) : null;
+
     return {
       slice,
+      rangeLabel,
+      dateRangeText,
+      prevViews,
+      viewsDiff,
+      viewsDiffPct,
       maxDailyPv,
       totalViews,
       totalAppClicks,
@@ -633,7 +676,7 @@ export default function AdminConsole() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `localpaymap-stats-${statsRange}d.csv`;
+    a.download = `localpaymap-stats-${statsRange}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -1013,6 +1056,32 @@ export default function AdminConsole() {
               </div>
             </div>
 
+            {/* Dashboard Quick Period Selector (당일 / 전일 / 7일 / 14일 / 30일 / 60일 / 90일) */}
+            <div className="flex flex-wrap items-center justify-between gap-2 bg-white rounded-2xl border border-slate-200 px-4 py-3 shadow-sm">
+              <div className="flex items-center gap-2 text-xs">
+                <span className="font-extrabold text-slate-800">조회 기간</span>
+                {analytics.dateRangeText && (
+                  <span className="text-slate-500 font-mono text-[11px]">({analytics.dateRangeText})</span>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {STATS_RANGE_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    onClick={() => setStatsRange(opt.key)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition ${
+                      statsRange === opt.key
+                        ? 'bg-slate-900 text-white shadow-xs'
+                        : 'bg-slate-100 hover:bg-slate-200 text-slate-600'
+                    }`}
+                  >
+                    {opt.shortLabel}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             {/* KPI Cards */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
               <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
@@ -1023,12 +1092,24 @@ export default function AdminConsole() {
                 </span>
               </div>
               <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-                <span className="text-xs font-semibold text-slate-500">최근 {statsRange}일 페이지뷰</span>
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-xs font-semibold text-slate-500">{analytics.rangeLabel} 페이지뷰</span>
+                  {analytics.viewsDiffPct !== null && (
+                    <span
+                      className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${
+                        analytics.viewsDiff >= 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-600'
+                      }`}
+                    >
+                      {analytics.viewsDiff >= 0 ? '+' : ''}
+                      {analytics.viewsDiffPct}%
+                    </span>
+                  )}
+                </div>
                 <strong className="text-3xl font-black text-sky-700 block mt-1">
                   {analytics.totalViews.toLocaleString('ko-KR')}
                 </strong>
                 <span className="text-xs text-slate-500">
-                  계산기 {analytics.totalCalc}회 · 비교기 {analytics.totalCompare}회
+                  이전 기간 {analytics.prevViews.toLocaleString('ko-KR')} · 계산기 {analytics.totalCalc} · 비교기 {analytics.totalCompare}
                 </span>
               </div>
               <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
@@ -1055,17 +1136,25 @@ export default function AdminConsole() {
               {/* Mini Traffic Chart */}
               <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
                 <div className="flex items-center justify-between mb-4">
-                  <h2 className="font-bold text-slate-900">최근 {statsRange}일 방문(페이지뷰) 추이</h2>
+                  <h2 className="font-bold text-slate-900">
+                    {analytics.rangeLabel} 방문(페이지뷰) 추이
+                    {analytics.dateRangeText && (
+                      <span className="ml-2 text-xs font-normal text-slate-400">{analytics.dateRangeText}</span>
+                    )}
+                  </h2>
                   <button type="button" onClick={() => setTab('analytics')} className="text-xs font-bold text-sky-600">
                     상세 통계 →
                   </button>
                 </div>
-                <div className="h-44 flex items-end gap-1.5 pt-4">
+                <div className={`h-44 flex items-end gap-1.5 pt-4 ${analytics.slice.length <= 2 ? 'justify-center' : ''}`}>
                   {analytics.slice.map((d) => {
                     const h = Math.max(4, Math.round((d.pageViews / analytics.maxDailyPv) * 100));
                     return (
-                      <div key={d.date} className="flex-1 flex flex-col items-center gap-1 group">
-                        <span className="text-[10px] font-bold text-slate-600 opacity-0 group-hover:opacity-100 transition">
+                      <div
+                        key={d.date}
+                        className={`${analytics.slice.length <= 2 ? 'w-24' : 'flex-1'} flex flex-col items-center gap-1 group`}
+                      >
+                        <span className={`text-[10px] font-bold text-slate-600 ${analytics.slice.length <= 7 ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'} transition`}>
                           {d.pageViews}
                         </span>
                         <div className="w-full bg-sky-100 rounded-t-md overflow-hidden flex items-end h-32">
@@ -2004,16 +2093,16 @@ export default function AdminConsole() {
                 <p className="text-sm text-slate-500">방문자 추이, 인기 지역, 앱 다운로드 클릭, 검색어 및 0건 검색어 리포트</p>
               </div>
               <div className="flex flex-wrap items-center gap-1.5">
-                {([1, 7, 14, 30, 60, 90] as const).map((d) => (
+                {STATS_RANGE_OPTIONS.map((opt) => (
                   <button
-                    key={d}
+                    key={opt.key}
                     type="button"
-                    onClick={() => setStatsRange(d)}
-                    className={`px-3 py-2 rounded-xl text-xs font-bold ${
-                      statsRange === d ? 'bg-slate-900 text-white' : 'bg-white border border-slate-200 text-slate-600'
+                    onClick={() => setStatsRange(opt.key)}
+                    className={`px-3 py-2 rounded-xl text-xs font-bold transition ${
+                      statsRange === opt.key ? 'bg-slate-900 text-white' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
                     }`}
                   >
-                    {d === 1 ? '오늘' : `${d}일`}
+                    {opt.shortLabel}
                   </button>
                 ))}
                 <button
@@ -2069,12 +2158,30 @@ export default function AdminConsole() {
 
             {/* Daily Bar Chart */}
             <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-              <h2 className="font-bold text-slate-900 mb-4">일별 페이지뷰 추이 (총 {analytics.totalViews.toLocaleString('ko-KR')} PV)</h2>
-              <div className="h-52 flex items-end gap-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <h2 className="font-bold text-slate-900">
+                  {analytics.rangeLabel} 페이지뷰 추이 (총 {analytics.totalViews.toLocaleString('ko-KR')} PV)
+                  {analytics.dateRangeText && (
+                    <span className="ml-2 text-xs font-normal text-slate-400">{analytics.dateRangeText}</span>
+                  )}
+                </h2>
+                <span className="text-xs text-slate-500">
+                  직전 동기간: <strong>{analytics.prevViews.toLocaleString('ko-KR')} PV</strong>
+                  {analytics.viewsDiffPct !== null && (
+                    <span className={`ml-1.5 font-bold ${analytics.viewsDiff >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>
+                      ({analytics.viewsDiff >= 0 ? '+' : ''}{analytics.viewsDiffPct}%)
+                    </span>
+                  )}
+                </span>
+              </div>
+              <div className={`h-52 flex items-end gap-1.5 ${analytics.slice.length <= 2 ? 'justify-center' : ''}`}>
                 {analytics.slice.map((d) => {
                   const h = Math.max(4, Math.round((d.pageViews / analytics.maxDailyPv) * 100));
                   return (
-                    <div key={d.date} className="flex-1 flex flex-col items-center gap-1 group">
+                    <div
+                      key={d.date}
+                      className={`${analytics.slice.length <= 2 ? 'w-28' : 'flex-1'} flex flex-col items-center gap-1 group`}
+                    >
                       <span className="text-[10px] font-bold text-sky-700">{d.pageViews || ''}</span>
                       <div className="w-full bg-slate-100 rounded-t-lg overflow-hidden flex items-end h-40">
                         <div className="w-full bg-gradient-to-t from-sky-600 to-teal-500 rounded-t-lg" style={{ height: `${h}%` }} />
@@ -2114,7 +2221,7 @@ export default function AdminConsole() {
                 )}
 
                 <div className="pt-3 border-t border-slate-100 space-y-2">
-                  <h4 className="font-bold text-slate-800 text-xs">핵심 전환(CTA) 이벤트 ({statsRange === 1 ? '오늘' : `${statsRange}일`})</h4>
+                  <h4 className="font-bold text-slate-800 text-xs">핵심 전환(CTA) 이벤트 ({analytics.rangeLabel})</h4>
                   <div className="grid grid-cols-2 gap-2 text-xs">
                     <div className="p-2 rounded-lg bg-slate-50">
                       <span className="text-[10px] text-slate-500 block">앱 설치 클릭</span>
