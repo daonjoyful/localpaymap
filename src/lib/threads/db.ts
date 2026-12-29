@@ -61,6 +61,7 @@ export async function getThreadsEnvHealth(env?: any): Promise<ThreadsEnvHealth> 
     cronSecretConfigured: String(env?.CRON_SECRET || '').trim().length >= 16,
     r2MediaConfigured: Boolean(env?.THREADS_MEDIA),
     envAutomationEnabled: String(env?.THREADS_AUTOMATION_ENABLED || 'false').toLowerCase() === 'true',
+    telegramConfigured: Boolean(String(env?.TELEGRAM_BOT_TOKEN || '').trim() && String(env?.TELEGRAM_CHAT_ID || '').trim()),
   };
 }
 

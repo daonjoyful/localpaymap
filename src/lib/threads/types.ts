@@ -184,4 +184,5 @@ export interface ThreadsEnvHealth {
   cronSecretConfigured: boolean;
   r2MediaConfigured: boolean;
   envAutomationEnabled: boolean;
+  telegramConfigured?: boolean;
 }

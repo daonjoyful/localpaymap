@@ -21,6 +21,10 @@ interface CloudflareEnv {
   TOKEN_ENCRYPTION_KEY?: string;
   CRON_SECRET?: string;
   THREADS_AUTOMATION_ENABLED?: string;
+  // Telegram Approval Bot
+  TELEGRAM_BOT_TOKEN?: string;
+  TELEGRAM_CHAT_ID?: string;
+  TELEGRAM_WEBHOOK_SECRET?: string;
 }
 
 declare namespace App {

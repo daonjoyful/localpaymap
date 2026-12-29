@@ -1263,8 +1263,60 @@ export default function ThreadsAutomationPanel({ regions, onNotify }: Props) {
                 <li>• THREADS_APP_ID / THREADS_APP_SECRET ({health?.threadsOAuthConfigured ? '✅ 설정됨' : '⬜ Meta Threads 앱'})</li>
                 <li>• TOKEN_ENCRYPTION_KEY ({health?.encryptionConfigured ? '✅ 등록됨' : '⬜ 미설정'})</li>
                 <li>• CRON_SECRET ({health?.cronSecretConfigured ? '✅ 등록됨' : '⬜ 미설정'})</li>
-                <li>• THREADS_AUTOMATION_ENABLED ({health?.envAutomationEnabled ? 'true' : 'false — 안전 기본값'})</li>
+                <li>• THREADS_AUTOMATION_ENABLED ({health?.envAutomationEnabled ? '✅ true' : 'false — 안전 기본값'})</li>
+                <li>• TELEGRAM_BOT_TOKEN / CHAT_ID ({health?.telegramConfigured ? '✅ 텔레그램 승인 봇 연결됨' : '⬜ 텔레그램 미설정'})</li>
               </ul>
+            </div>
+
+            <div className="pt-3 border-t border-slate-100 space-y-2.5">
+              <strong className="text-slate-900 block">✈️ 텔레그램 발행 승인 봇 연동</strong>
+              <p className="text-[11px] text-slate-500 leading-relaxed">
+                매일 07:30 생성된 초안을 텔레그램으로 받아 <b>[✅ 승인] · [🚀 즉시 발행] · [❌ 반려] · [🗑 삭제]</b> 버튼으로 바로 처리합니다.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  disabled={busy || !health?.telegramConfigured}
+                  onClick={async () => {
+                    setBusy(true);
+                    try {
+                      const res = await fetch('/api/admin/threads/telegram', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ action: 'test_message' }),
+                      });
+                      const j = (await res.json()) as any;
+                      onNotify(j.message || j.error || '처리 완료', res.ok && j.ok ? 'ok' : 'err');
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                  className="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 disabled:opacity-40 text-white font-bold"
+                >
+                  🔔 웹훅 등록 · 테스트 알림
+                </button>
+                <button
+                  type="button"
+                  disabled={busy || !health?.telegramConfigured}
+                  onClick={async () => {
+                    setBusy(true);
+                    try {
+                      const res = await fetch('/api/admin/threads/telegram', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ action: 'send_pending_queue' }),
+                      });
+                      const j = (await res.json()) as any;
+                      onNotify(j.message || j.error || '처리 완료', res.ok && j.ok ? 'ok' : 'err');
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                  className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-white font-bold"
+                >
+                  📤 승인 대기 초안 텔레그램 전송
+                </button>
+              </div>
             </div>
           </div>
 

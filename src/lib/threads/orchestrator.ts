@@ -12,6 +12,7 @@ import {
 } from './db';
 import { runLiveRegionFactCheck } from './factCheck';
 import { generateThreadsCopyWithGemini } from './gemini';
+import { sendTelegramApprovalCard, sendTelegramPublishNotification } from './telegram';
 import {
   checkPublishingLimit,
   createThreadsContainer,
@@ -154,6 +155,9 @@ export async function generateDraftPost(
   `) as ThreadsPost[];
 
   const post = inserted[0];
+  if (initialStatus === 'pending_approval') {
+    await sendTelegramApprovalCard(env, post).catch(() => {});
+  }
   await addThreadsLog(env, {
     postId: post.id,
     accountId: account?.id || null,
@@ -391,6 +395,10 @@ export async function publishPostSafely(
         : `Threads 발행 완료 (${pub.postId})`,
       metadata: { actor: opts.actor || 'scheduler', permalink: pub.permalink || '', replyPostId },
     });
+
+    if (opts.actor !== 'telegram') {
+      await sendTelegramPublishNotification(env, updated[0]).catch(() => {});
+    }
 
     return { ok: true, post: updated[0] };
   } catch (err: any) {
