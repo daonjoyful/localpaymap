@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import AdSlot from '../../components/AdSlot.astro';
 import RegionExplorer from '../../components/RegionExplorer';
 import { getAllApps, getAllRegions } from '../../lib/store';
 import { toAppSummary, toRegionSummary } from '../../lib/format';
@@ -50,5 +51,7 @@ const initialTheme = Astro.url.searchParams.get('theme') || '';
       initialTheme={initialTheme}
       showThemes={true}
     />
+
+    <AdSlot position="mid" className="mt-6" />
   </div>
 </BaseLayout>

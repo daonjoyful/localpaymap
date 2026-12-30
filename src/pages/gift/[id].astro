@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import AdSlot from '../../components/AdSlot.astro';
 import RegionDetailInteractive from '../../components/RegionDetailInteractive';
 import { getAllApps, getAllRegions, getMonthlyNotices, getSiteSettings } from '../../lib/store';
 import { formatManwon, formatWon, getBudgetStatusMeta } from '../../lib/format';
@@ -223,6 +224,9 @@ const ctrDesc = `${region.sidoShort} ${region.sigungu} ${region.name} ${region.b
       </div>
     </div>
 
+    <!-- Top Display Ad Slot -->
+    <AdSlot position="top" />
+
     <!-- Usage Guide (4 Steps) -->
     <section id="usage" class="scroll-mt-32 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
       <span class="inline-block px-2.5 py-1 rounded-md bg-indigo-50 text-indigo-700 text-xs font-bold mb-2">
@@ -243,6 +247,9 @@ const ctrDesc = `${region.sidoShort} ${region.sigungu} ${region.name} ${region.b
         ))}
       </ol>
     </section>
+
+    <!-- Mid Display Ad Slot -->
+    <AdSlot position="mid" />
 
     <!-- Interactive App Download, Merchant OX Checker, Mini Calculator, Report -->
     <RegionDetailInteractive client:load region={region} app={app} />
@@ -283,6 +290,9 @@ const ctrDesc = `${region.sidoShort} ${region.sigungu} ${region.name} ${region.b
         </div>
       </div>
     </section>
+
+    <!-- Bottom Display Ad Slot -->
+    <AdSlot position="bottom" />
 
     <!-- FAQ -->
     <section id="faq" class="scroll-mt-32 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
@@ -328,6 +338,9 @@ const ctrDesc = `${region.sidoShort} ${region.sigungu} ${region.name} ${region.b
         </div>
       </section>
     )}
+
+    <!-- Multiplex Ad Slot -->
+    <AdSlot position="multiplex" />
 
     <p class="text-xs text-slate-400 text-right">최종 정보 확인일: {region.updatedAt} ({verifiedLabel})</p>
   </div>

@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import AdSlot from '../components/AdSlot.astro';
 import RegionExplorer from '../components/RegionExplorer';
 import KoreaSidoMap from '../components/KoreaSidoMap';
 import { getAllApps, getAllArticles, getAllRegions, getMonthlyNotices, getSiteSettings } from '../lib/store';
@@ -207,6 +208,9 @@ const jsonLd = {
       </div>
     </section>
 
+    <!-- AdSense Top Responsive Display Slot -->
+    <AdSlot position="top" />
+
     <!-- Special Feature Highlight Banner Cards -->
     <section class="grid grid-cols-1 md:grid-cols-2 gap-5">
       <a
@@ -378,6 +382,9 @@ const jsonLd = {
         ))}
       </div>
     </section>
+
+    <!-- AdSense Bottom Responsive Display Slot -->
+    <AdSlot position="bottom" />
 
     <!-- Major Apps Visual Hub -->
     <section>

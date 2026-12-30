@@ -2524,6 +2524,72 @@ export default function AdminConsole() {
                     className="w-full px-3 py-2.5 rounded-xl border border-slate-200"
                   />
                 </div>
+                <div className="sm:col-span-2 rounded-2xl border border-amber-200/80 bg-amber-50/50 p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3 className="font-extrabold text-slate-900 text-xs sm:text-sm">
+                        수동 디스플레이 광고 슬롯 ID (선택 · 비워두면 자동 숨김)
+                      </h3>
+                      <p className="text-[11px] text-slate-600 mt-0.5">
+                        AdSense 콘솔에서 생성한 디스플레이·멀티플렉스 광고 단위의 숫자 <code>data-ad-slot</code>을 입력하면 코드 배포 없이 즉시 노출됩니다.
+                      </p>
+                    </div>
+                    <a
+                      href="https://adsense.google.com/adsense/u/0/pub-8620125805201461/ads/overview"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[11px] font-bold text-sky-700 hover:underline shrink-0"
+                    >
+                      AdSense 광고 단위 관리 ↗
+                    </a>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">상단 디스플레이 (Top)</label>
+                      <input
+                        type="text"
+                        value={settingsDraft.adsenseSlotTop || ''}
+                        onChange={(e) => setSettingsDraft({ ...settingsDraft, adsenseSlotTop: e.target.value.replace(/\D/g, '') })}
+                        placeholder="예: 1234567890"
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-mono"
+                      />
+                      <span className="text-[10px] text-slate-500 block mt-0.5">상세 KPI 아래 · 메인 · 글 상단</span>
+                    </div>
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">본문 중단 (Mid)</label>
+                      <input
+                        type="text"
+                        value={settingsDraft.adsenseSlotMid || ''}
+                        onChange={(e) => setSettingsDraft({ ...settingsDraft, adsenseSlotMid: e.target.value.replace(/\D/g, '') })}
+                        placeholder="예: 2345678901"
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-mono"
+                      />
+                      <span className="text-[10px] text-slate-500 block mt-0.5">이용방법↔앱 사이 · 목록 · 글 중단</span>
+                    </div>
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">하단 디스플레이 (Bottom)</label>
+                      <input
+                        type="text"
+                        value={settingsDraft.adsenseSlotBottom || ''}
+                        onChange={(e) => setSettingsDraft({ ...settingsDraft, adsenseSlotBottom: e.target.value.replace(/\D/g, '') })}
+                        placeholder="예: 3456789012"
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-mono"
+                      />
+                      <span className="text-[10px] text-slate-500 block mt-0.5">FAQ 위 · 계산기 아래 · 글 하단</span>
+                    </div>
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">멀티플렉스 (Multiplex)</label>
+                      <input
+                        type="text"
+                        value={settingsDraft.adsenseSlotMultiplex || ''}
+                        onChange={(e) => setSettingsDraft({ ...settingsDraft, adsenseSlotMultiplex: e.target.value.replace(/\D/g, '') })}
+                        placeholder="예: 4567890123"
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-mono"
+                      />
+                      <span className="text-[10px] text-slate-500 block mt-0.5">지역 상세 · 가이드 글 최하단</span>
+                    </div>
+                  </div>
+                </div>
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">IndexNow 키 (자동 검증 파일: /{settingsDraft.indexNowKey}.txt)</label>
                   <input

@@ -1,0 +1,50 @@
+---
+import { getSiteSettings } from '../lib/store';
+
+export interface Props {
+  position: 'top' | 'mid' | 'bottom' | 'multiplex';
+  className?: string;
+}
+
+const { position, className = '' } = Astro.props;
+const env = Astro.locals.runtime?.env;
+const settings = await getSiteSettings(env);
+
+const client = String(settings.adsenseId || '').trim();
+const slotMap: Record<Props['position'], string> = {
+  top: String(settings.adsenseSlotTop || '').trim(),
+  mid: String(settings.adsenseSlotMid || '').trim(),
+  bottom: String(settings.adsenseSlotBottom || '').trim(),
+  multiplex: String(settings.adsenseSlotMultiplex || '').trim(),
+};
+
+const slotId = slotMap[position] || '';
+const isValid = /^ca-pub-\d{10,20}$/.test(client) && /^\d{6,16}$/.test(slotId);
+const isMultiplex = position === 'multiplex';
+---
+
+{isValid && (
+  <aside
+    aria-label="광고"
+    class={`w-full overflow-hidden rounded-2xl border border-slate-200/70 bg-white/80 px-2 py-2.5 sm:px-3 sm:py-3 ${className}`}
+  >
+    <div class="text-[10px] font-semibold tracking-wider text-slate-400 text-center mb-1.5 select-none uppercase">
+      Sponsored
+    </div>
+    <div class={isMultiplex ? 'min-h-[240px]' : 'min-h-[100px] sm:min-h-[120px]'}>
+      <ins
+        class="adsbygoogle"
+        style="display:block"
+        data-ad-client={client}
+        data-ad-slot={slotId}
+        data-ad-format={isMultiplex ? 'autorelaxed' : 'auto'}
+        data-full-width-responsive={isMultiplex ? undefined : 'true'}
+      ></ins>
+    </div>
+    <script is:inline>
+      try {
+        (window.adsbygoogle = window.adsbygoogle || []).push({});
+      } catch (e) {}
+    </script>
+  </aside>
+)}

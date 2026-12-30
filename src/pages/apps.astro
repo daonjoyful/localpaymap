@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import AdSlot from '../components/AdSlot.astro';
 import AppsDirectory from '../components/AppsDirectory';
 import { getAllApps, getAllRegions } from '../lib/store';
 import { toRegionSummary } from '../lib/format';
@@ -39,5 +40,7 @@ const regionSummaries = regions.map(toRegionSummary);
     </header>
 
     <AppsDirectory client:load apps={apps} regions={regionSummaries} />
+
+    <AdSlot position="bottom" />
   </div>
 </BaseLayout>

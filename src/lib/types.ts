@@ -144,6 +144,10 @@ export interface SiteSettings {
   naverVerification: string;
   googleVerification: string;
   adsenseId: string;
+  adsenseSlotTop?: string;
+  adsenseSlotMid?: string;
+  adsenseSlotBottom?: string;
+  adsenseSlotMultiplex?: string;
   indexNowKey: string;
   publicDataApiKey: string;
   contactEmail: string;
