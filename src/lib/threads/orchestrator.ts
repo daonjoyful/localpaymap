@@ -135,7 +135,14 @@ export async function generateDraftPost(
       ? 'scheduled'
       : 'pending_approval';
   const slotTime = getSlotPublishTimeKst(schedule.posts_per_day || 1, slot, schedule.publish_time, kst.compactDate);
-  const scheduledAt = buildScheduledIsoKst(kst.dateStr, slotTime);
+  const rawScheduledMs = new Date(buildScheduledIsoKst(kst.dateStr, slotTime)).getTime();
+  // Never stamp a past scheduled_at when a cron runner arrives late — always preserve at least a 12-min reaction window
+  const minFutureMs = Date.now() + 12 * 60 * 1000;
+  const isTodayKst = kst.dateStr === getKstNow().dateStr;
+  const scheduledAt =
+    isTodayKst && rawScheduledMs < minFutureMs
+      ? new Date(minFutureMs).toISOString()
+      : new Date(rawScheduledMs).toISOString();
 
   const rawTitle = generated.image_headline || selection.regionName;
   const monthTag = selection.sourceData.writingPattern === 'daily_life'
@@ -611,10 +618,21 @@ export async function runScheduledJob(
 
   if (task === 'generate' || task === 'all') {
     const maxSlots = Math.min(3, Math.max(1, schedule.posts_per_day || 1));
+    // Auto-detect current KST slot if cron arrived late (prevents 08:10 slot firing at 12:30!)
+    const kstNow = new Date(Date.now() + 9 * 3600000);
+    const kstMinutes = kstNow.getUTCHours() * 60 + kstNow.getUTCMinutes();
+    let effectiveSlot = slotOverride;
+    if (effectiveSlot && effectiveSlot >= 1 && effectiveSlot <= 3) {
+      // Slot windows: 1 (<10:30), 2 (10:30~16:00), 3 (>=16:00)
+      const currentWindowSlot = kstMinutes < 10 * 60 + 30 ? 1 : kstMinutes < 16 * 60 ? 2 : 3;
+      if (currentWindowSlot > effectiveSlot) {
+        effectiveSlot = currentWindowSlot;
+      }
+    }
     const slotsToRun =
-      slotOverride && slotOverride >= 1 && slotOverride <= 3
-        ? slotOverride <= maxSlots
-          ? [slotOverride]
+      effectiveSlot && effectiveSlot >= 1 && effectiveSlot <= 3
+        ? effectiveSlot <= maxSlots
+          ? [effectiveSlot]
           : []
         : Array.from({ length: maxSlots }, (_, i) => i + 1);
     const generatedIds: string[] = [];

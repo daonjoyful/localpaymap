@@ -2,23 +2,15 @@ name: LocalPayMap Threads Automation Cron
 
 on:
   schedule:
-    # Slot 1: 08:10 KST (23:10 UTC) generate & send Telegram -> 08:30 KST (23:30 UTC) publish if approved or 10min no reply
-    - cron: '10 23 * * *'
-    - cron: '30 23 * * *'
-    # Slot 2: 11:40 KST (02:40 UTC) generate & send Telegram -> 12:00 KST (03:00 UTC) publish if approved or 10min no reply
-    - cron: '40 2 * * *'
-    - cron: '0 3 * * *'
-    # Slot 3: 19:10 KST (10:10 UTC) generate & send Telegram -> 19:30 KST (10:30 UTC) publish if approved or 10min no reply
-    - cron: '10 10 * * *'
-    - cron: '30 10 * * *'
-    # 23:00 KST (14:00 UTC) daily insights metrics & 60-day token auto-refresh
-    - cron: '0 14 * * *'
+    # Run every 15 minutes at off-peak offsets (:07, :22, :37, :52) to avoid GitHub top-of-hour queue spikes!
+    # Script inspects actual current KST time so delayed runs never trigger wrong past slots.
+    - cron: '7,22,37,52 * * * *'
   workflow_dispatch:
     inputs:
       task:
         description: 'Task to run (generate, publish, metrics, all)'
         required: true
-        default: 'all'
+        default: 'publish'
       slot:
         description: 'Optional slot number (1, 2, or 3)'
         required: false
@@ -28,7 +20,7 @@ jobs:
   trigger:
     runs-on: ubuntu-latest
     steps:
-      - name: Call internal Threads scheduler endpoint
+      - name: Call internal Threads scheduler endpoint (KST-aware)
         env:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
@@ -36,27 +28,49 @@ jobs:
             echo "CRON_SECRET secret is not set in GitHub Actions; skipping."
             exit 0
           fi
-          TASK="${{ github.event.inputs.task }}"
-          SLOT="${{ github.event.inputs.slot }}"
-          if [ -z "$TASK" ]; then
-            case "${{ github.event.schedule }}" in
-              "10 23 * * *") TASK="generate"; SLOT="1" ;;
-              "40 2 * * *")  TASK="generate"; SLOT="2" ;;
-              "10 10 * * *") TASK="generate"; SLOT="3" ;;
-              "0 14 * * *")  TASK="metrics" ;;
-              *)             TASK="publish" ;;
-            esac
+
+          call_api() {
+            local PAYLOAD="$1"
+            HTTP_CODE=$(curl -sS -o /tmp/res.json -w "%{http_code}" -X POST \
+              "https://localpay.fairy93.com/api/internal/threads/run" \
+              -H "Content-Type: application/json" \
+              -H "X-Cron-Secret: ${CRON_SECRET}" \
+              -d "${PAYLOAD}")
+            echo "payload=${PAYLOAD} http=${HTTP_CODE}"
+            cat /tmp/res.json
+            echo ""
+            test "$HTTP_CODE" -ge 200 -a "$HTTP_CODE" -lt 300
+          }
+
+          MANUAL_TASK="${{ github.event.inputs.task }}"
+          MANUAL_SLOT="${{ github.event.inputs.slot }}"
+          if [ -n "$MANUAL_TASK" ]; then
+            if [ -n "$MANUAL_SLOT" ]; then
+              call_api "{\"task\":\"${MANUAL_TASK}\",\"slot\":${MANUAL_SLOT}}"
+            else
+              call_api "{\"task\":\"${MANUAL_TASK}\"}"
+            fi
+            exit 0
           fi
-          if [ -n "$SLOT" ]; then
-            PAYLOAD="{\"task\":\"${TASK}\",\"slot\":${SLOT}}"
-          else
-            PAYLOAD="{\"task\":\"${TASK}\"}"
+
+          # Inspect actual KST time right now
+          KST_HHMM=$(TZ=Asia/Seoul date +%H%M)
+          KST_NUM=$((10#$KST_HHMM))
+          echo "Current KST=${KST_HHMM}"
+
+          # 1) Generate slot cleanly in its real KST window (idempotent per day+slot!)
+          if [ "$KST_NUM" -ge 805 ] && [ "$KST_NUM" -lt 850 ]; then
+            call_api '{"task":"generate","slot":1}'
+          elif [ "$KST_NUM" -ge 1135 ] && [ "$KST_NUM" -lt 1220 ]; then
+            call_api '{"task":"generate","slot":2}'
+          elif [ "$KST_NUM" -ge 1905 ] && [ "$KST_NUM" -lt 1950 ]; then
+            call_api '{"task":"generate","slot":3}'
           fi
-          HTTP_CODE=$(curl -sS -o /tmp/res.json -w "%{http_code}" -X POST \
-            "https://localpay.fairy93.com/api/internal/threads/run" \
-            -H "Content-Type: application/json" \
-            -H "X-Cron-Secret: ${CRON_SECRET}" \
-            -d "${PAYLOAD}")
-          echo "task=${TASK} slot=${SLOT:-all} http=${HTTP_CODE}"
-          cat /tmp/res.json
-          test "$HTTP_CODE" -ge 200 -a "$HTTP_CODE" -lt 300
+
+          # 2) Always sweep due approved / 10-min no-reply posts cleanly
+          call_api '{"task":"publish"}'
+
+          # 3) Nightly metrics & 60-day token check (23:00~23:30 KST)
+          if [ "$KST_NUM" -ge 2300 ] && [ "$KST_NUM" -lt 2330 ]; then
+            call_api '{"task":"metrics"}'
+          fi
