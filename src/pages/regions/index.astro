@@ -7,21 +7,39 @@ import { toAppSummary, toRegionSummary } from '../../lib/format';
 const env = Astro.locals.runtime?.env;
 const [regions, apps] = await Promise.all([getAllRegions(env, false), getAllApps(env)]);
 const initialQuery = Astro.url.searchParams.get('q') || '';
+const initialTheme = Astro.url.searchParams.get('theme') || '';
 ---
 
 <BaseLayout
-  title="전국 지역사랑상품권 전체 목록"
-  description={`전국 17개 시·도 ${regions.length}개 지역사랑상품권의 할인율, 구매한도, 발행형태, 전용 앱 및 가맹점 정보를 검색하고 비교하세요.`}
+  title="전국 지역사랑상품권 전체 목록 (시·도별 정리)"
+  description={`전국 17개 시·도 ${regions.length}개 지역사랑상품권의 할인율, 구매한도, 발행형태, 전용 앱 및 가맹점 정보를 권역별·주제별로 쉽고 빠르게 검색하고 비교하세요.`}
+  ogImage="/images/thumbs/guide-onnuri.jpg"
 >
-  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
-    <div class="mb-6">
-      <nav class="text-xs text-slate-500 mb-2">
-        <a href="/" class="hover:text-slate-900">홈</a> / <span class="text-slate-800 font-semibold">전국 상품권</span>
-      </nav>
-      <h1 class="text-2xl sm:text-3xl font-black text-slate-900">전국 지역사랑상품권 통합 목록</h1>
-      <p class="text-sm text-slate-600 mt-1">
-        시·도별, 발행형태(카드/모바일/지류), 할인율순으로 전국 {regions.length}개 지역화폐를 실시간 검색할 수 있습니다.
-      </p>
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-6">
+    <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+      <div>
+        <nav class="text-xs text-slate-500 mb-2">
+          <a href="/" class="hover:text-slate-900">홈</a> / <span class="text-slate-800 font-semibold">전국 상품권</span>
+        </nav>
+        <h1 class="text-2xl sm:text-4xl font-black text-slate-900 tracking-tight">전국 지역사랑상품권 통합 목록</h1>
+        <p class="text-sm sm:text-base text-slate-600 mt-1.5">
+          전국 17개 시·도 <strong>{regions.length}개</strong> 지자체 상품권을 주제별·시·도별로 깔끔하게 묶어 비교할 수 있습니다.
+        </p>
+      </div>
+      <div class="flex flex-wrap gap-2 shrink-0">
+        <a
+          href="/compare"
+          class="px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:border-sky-400 text-xs font-bold text-slate-700 hover:text-sky-700 transition"
+        >
+          전국 할인율 TOP 랭킹 →
+        </a>
+        <a
+          href="/travel"
+          class="px-3.5 py-2 rounded-xl bg-teal-50 border border-teal-200 hover:bg-teal-100 text-xs font-bold text-teal-800 transition"
+        >
+          여행지 추천 모음 →
+        </a>
+      </div>
     </div>
 
     <RegionExplorer
@@ -29,6 +47,8 @@ const initialQuery = Astro.url.searchParams.get('q') || '';
       regions={regions.map(toRegionSummary)}
       apps={apps.map(toAppSummary)}
       initialQuery={initialQuery}
+      initialTheme={initialTheme}
+      showThemes={true}
     />
   </div>
 </BaseLayout>

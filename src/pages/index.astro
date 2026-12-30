@@ -2,15 +2,17 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import RegionExplorer from '../components/RegionExplorer';
 import KoreaSidoMap from '../components/KoreaSidoMap';
-import { getAllApps, getAllRegions, getMonthlyNotices, getSiteSettings } from '../lib/store';
+import { getAllApps, getAllArticles, getAllRegions, getMonthlyNotices, getSiteSettings } from '../lib/store';
 import { formatManwon, formatWon, getNextMonthlyOpenInfo, toAppSummary, toRegionSummary } from '../lib/format';
+import { APP_GROUPS, REGION_THEME_CARDS, getArticleThumbnail } from '../lib/visuals';
 
 const env = Astro.locals.runtime?.env;
-const [settings, regions, apps, notices] = await Promise.all([
+const [settings, regions, apps, notices, articles] = await Promise.all([
   getSiteSettings(env),
   getAllRegions(env, false),
   getAllApps(env),
   getMonthlyNotices(env),
+  getAllArticles(env, false),
 ]);
 
 const regionSummaries = regions.map(toRegionSummary);
@@ -164,6 +166,47 @@ const jsonLd = {
   </section>
 
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-12">
+    <!-- Topic Thumbnail Quick Hub -->
+    <section>
+      <div class="flex items-end justify-between gap-4 mb-5">
+        <div>
+          <span class="text-xs font-bold text-sky-600 uppercase tracking-wide">TOPIC CURATION</span>
+          <h2 class="text-2xl font-extrabold text-slate-900">주제별 지역사랑상품권 바로 찾기</h2>
+        </div>
+        <a href="/regions" class="text-sm font-bold text-sky-600 hover:underline shrink-0">
+          전국 {regions.length}곳 지역별 보기 →
+        </a>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {REGION_THEME_CARDS.map((card) => (
+          <a
+            href={`/regions?theme=${card.id}`}
+            class="group rounded-2xl overflow-hidden border border-slate-200 hover:border-sky-400 bg-white shadow-sm hover:shadow-md flex flex-col transition"
+          >
+            <div class="relative aspect-[16/9] w-full overflow-hidden bg-slate-100">
+              <img
+                src={card.image}
+                alt={card.title}
+                loading="eager"
+                class="w-full h-full object-cover group-hover:scale-105 transition duration-500"
+              />
+              <div class={`absolute inset-0 bg-gradient-to-t ${card.accent} opacity-75`} />
+              <span class="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-white/95 text-slate-900 text-[11px] font-extrabold shadow-xs">
+                {card.badge}
+              </span>
+              <h3 class="absolute bottom-2.5 left-3 right-3 text-white font-extrabold text-base leading-snug drop-shadow-xs">
+                {card.title}
+              </h3>
+            </div>
+            <div class="px-3.5 py-3 flex items-center justify-between gap-2">
+              <p class="text-xs text-slate-600 truncate">{card.subtitle}</p>
+              <span class="text-xs font-bold text-sky-600 shrink-0 group-hover:translate-x-0.5 transition">→</span>
+            </div>
+          </a>
+        ))}
+      </div>
+    </section>
+
     <!-- Special Feature Highlight Banner Cards -->
     <section class="grid grid-cols-1 md:grid-cols-2 gap-5">
       <a
@@ -294,50 +337,82 @@ const jsonLd = {
       </div>
     </section>
 
-    <!-- Practical Guide + Onnuri Alternative Strip -->
-    <section class="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-      <div class="space-y-2 max-w-2xl">
-        <span class="inline-block px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-bold">
-          알아두면 돈 버는 필수 가이드
-        </span>
-        <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900">
-          예산 소진 시 대안(온누리상품권 10%) · 환불 규정 · 소득공제 신청법
-        </h2>
-        <p class="text-sm text-slate-600 leading-relaxed">
-          지류형 구매 금융기관, 60% 사용 후 잔액 환불 방법, 유효기간 5년, 연매출 30억 예외 업종, 그리고 월초 예산 소진 시 대안까지 한 번에 정리했습니다.
-        </p>
+    <!-- Visual Guide Articles Showcase -->
+    <section>
+      <div class="flex items-end justify-between gap-4 mb-5">
+        <div>
+          <span class="text-xs font-bold text-amber-600 uppercase tracking-wide">ESSENTIAL GUIDES</span>
+          <h2 class="text-2xl font-extrabold text-slate-900">알아두면 돈 버는 실전 혜택 가이드</h2>
+        </div>
+        <a href="/articles" class="text-sm font-bold text-sky-600 hover:underline shrink-0">
+          전체 가이드 보기 →
+        </a>
       </div>
-      <a
-        href="/guide"
-        class="px-6 py-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold whitespace-nowrap text-center shadow-sm transition shrink-0"
-      >
-        완벽 이용 가이드 읽기 →
-      </a>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+        {articles.slice(0, 3).map((art) => (
+          <a
+            href={`/articles/${art.slug}`}
+            class="group bg-white rounded-2xl border border-slate-200 hover:border-sky-400 hover:shadow-md overflow-hidden flex flex-col justify-between transition"
+          >
+            <div>
+              <div class="relative aspect-[16/9] overflow-hidden bg-slate-100">
+                <img
+                  src={getArticleThumbnail(art.slug, art.category)}
+                  alt={art.title}
+                  loading="lazy"
+                  class="w-full h-full object-cover group-hover:scale-105 transition duration-500"
+                />
+                <span class="absolute top-3 left-3 px-2.5 py-0.5 rounded-full bg-white/95 text-sky-800 text-[11px] font-extrabold shadow-xs">
+                  {art.category}
+                </span>
+              </div>
+              <div class="p-4 sm:p-5">
+                <h3 class="font-extrabold text-base text-slate-900 group-hover:text-sky-700 leading-snug line-clamp-2">
+                  {art.title}
+                </h3>
+                <p class="text-xs text-slate-600 mt-2 leading-relaxed line-clamp-2">{art.summary}</p>
+              </div>
+            </div>
+            <div class="px-5 pb-4 text-xs font-bold text-sky-600">자세히 읽기 →</div>
+          </a>
+        ))}
+      </div>
     </section>
 
-    <!-- Major Apps Quick Bar -->
+    <!-- Major Apps Visual Hub -->
     <section>
       <div class="flex items-end justify-between gap-4 mb-5">
         <div>
           <span class="text-xs font-bold text-slate-500 uppercase tracking-wide">APP DOWNLOAD</span>
-          <h2 class="text-2xl font-extrabold text-slate-900">전국 주요 지역사랑상품권 공식 앱</h2>
+          <h2 class="text-2xl font-extrabold text-slate-900">유형별 지역사랑상품권 공식 앱 설치</h2>
         </div>
-        <a href="/apps" class="text-sm font-bold text-sky-600 hover:underline">전체 {apps.length}개 앱 설치법 →</a>
+        <a href="/apps" class="text-sm font-bold text-sky-600 hover:underline shrink-0">전체 {apps.length}개 앱 설치법 →</a>
       </div>
-      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-        {apps.slice(0, 6).map((app) => (
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {APP_GROUPS.map((g) => (
           <a
-            href={`/apps#${app.id}`}
-            class="bg-white rounded-xl border border-slate-200 hover:border-sky-300 p-4 text-center transition hover:shadow-sm"
+            href="/apps"
+            class="group bg-white rounded-2xl border border-slate-200 hover:border-sky-400 hover:shadow-md overflow-hidden flex flex-col transition"
           >
-            <div
-              class="w-10 h-10 mx-auto rounded-xl text-white font-extrabold text-sm flex items-center justify-center mb-2.5"
-              style={`background-color: ${app.color}`}
-            >
-              {app.shortName.slice(0, 2)}
+            <div class="relative aspect-[16/9] overflow-hidden bg-slate-100">
+              <img
+                src={g.image}
+                alt={g.title}
+                loading="lazy"
+                class="w-full h-full object-cover group-hover:scale-105 transition duration-500"
+              />
+              <div class={`absolute inset-0 bg-gradient-to-t ${g.accentGradient} opacity-80`} />
+              <span class="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-full bg-white/95 text-slate-900 text-[11px] font-extrabold">
+                {g.badge}
+              </span>
+              <h3 class="absolute bottom-2.5 left-3 right-3 text-white font-extrabold text-base leading-snug">
+                {g.title}
+              </h3>
             </div>
-            <h3 class="font-bold text-xs sm:text-sm text-slate-900 truncate">{app.shortName}</h3>
-            <p class="text-[11px] text-slate-500 truncate mt-0.5">{app.provider.split('/')[0]}</p>
+            <div class="p-3.5 flex items-center justify-between gap-2">
+              <p class="text-xs text-slate-600 line-clamp-1">{g.subtitle}</p>
+              <span class="text-xs font-bold text-sky-600 shrink-0">설치 →</span>
+            </div>
           </a>
         ))}
       </div>

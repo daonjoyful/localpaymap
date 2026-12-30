@@ -7,6 +7,7 @@ interface Props {
   description?: string;
   keywords?: string;
   canonicalPath?: string;
+  ogImage?: string;
   noindex?: boolean;
   jsonLd?: Record<string, unknown> | Record<string, unknown>[];
   trackRegionId?: string;
@@ -20,6 +21,7 @@ const {
   description = settings.tagline,
   keywords = '지역사랑상품권, 지역화폐, 지역상품권 할인율, 지역화폐 가맹점, 지역사랑상품권 앱 설치, 온누리상품권, 소득공제 계산기',
   canonicalPath = Astro.url.pathname,
+  ogImage = '/images/thumbs/app-capital.jpg',
   noindex = false,
   jsonLd,
   trackRegionId,
@@ -28,16 +30,16 @@ const {
 const fullTitle = title ? `${title} | ${settings.siteName}` : `${settings.siteName} - ${settings.tagline}`;
 const siteUrlClean = settings.siteUrl.replace(/\/$/, '');
 const canonicalUrl = `${siteUrlClean}${canonicalPath}`;
+const resolvedOgImage = ogImage.startsWith('http') ? ogImage : `${siteUrlClean}${ogImage.startsWith('/') ? ogImage : `/${ogImage}`}`;
 const currentPath = Astro.url.pathname;
 
 const navLinks = [
-  { href: '/', label: '홈' },
-  { href: '/regions', label: '전국 상품권' },
-  { href: '/calendar', label: '월초 캘린더' },
-  { href: '/compare', label: '혜택 랭킹·비교' },
-  { href: '/calculator', label: '절약 계산기' },
-  { href: '/apps', label: '앱 설치' },
-  { href: '/articles', label: '가이드 글' },
+  { href: '/', label: '홈', matchPrefixes: ['/'] },
+  { href: '/regions', label: '전국 상품권', matchPrefixes: ['/regions', '/gift', '/compare', '/travel'] },
+  { href: '/apps', label: '앱 설치', matchPrefixes: ['/apps'] },
+  { href: '/calendar', label: '월초 캘린더', matchPrefixes: ['/calendar'] },
+  { href: '/calculator', label: '절약 계산기', matchPrefixes: ['/calculator'] },
+  { href: '/articles', label: '혜택 가이드', matchPrefixes: ['/articles', '/guide'] },
 ];
 ---
 
@@ -60,7 +62,10 @@ const navLinks = [
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonicalUrl} />
+    <meta property="og:image" content={resolvedOgImage} />
     <meta property="og:locale" content="ko_KR" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content={resolvedOgImage} />
 
     <!-- Search Engine Verifications -->
     {settings.naverVerification && <meta name="naver-site-verification" content={settings.naverVerification} />}
@@ -139,12 +144,15 @@ const navLinks = [
 
         <nav class="hidden lg:flex items-center gap-0.5">
           {navLinks.map((link) => {
-            const active = link.href === '/' ? currentPath === '/' : currentPath.startsWith(link.href);
+            const active =
+              link.href === '/'
+                ? currentPath === '/'
+                : link.matchPrefixes.some((p) => currentPath.startsWith(p));
             return (
               <a
                 href={link.href}
                 class:list={[
-                  'px-3 py-2 rounded-lg text-[13px] font-semibold transition whitespace-nowrap',
+                  'px-3.5 py-2 rounded-lg text-[13.5px] font-semibold transition whitespace-nowrap',
                   active
                     ? 'bg-sky-50 text-sky-700'
                     : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80',
@@ -170,7 +178,10 @@ const navLinks = [
       <div class="lg:hidden border-t border-slate-100 overflow-x-auto">
         <div class="flex items-center gap-1.5 px-3 py-2 min-w-max">
           {navLinks.map((link) => {
-            const active = link.href === '/' ? currentPath === '/' : currentPath.startsWith(link.href);
+            const active =
+              link.href === '/'
+                ? currentPath === '/'
+                : link.matchPrefixes.some((p) => currentPath.startsWith(p));
             return (
               <a
                 href={link.href}

@@ -1,48 +1,79 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { getAllArticles } from '../../lib/store';
+import { getArticleThumbnail } from '../../lib/visuals';
 
 const articles = await getAllArticles(Astro.locals.runtime?.env, false);
 ---
 
 <BaseLayout
-  title="지역사랑상품권 꿀팁 · 월초 정책 · 소득공제 가이드 글 모음"
+  title="지역사랑상품권 혜택 가이드 · 월초 정책 · 소득공제 총정리"
   description="매월 1일 충전 오픈런 꿀팁, 연말정산 소득공제 30%·40% 신청법, 연매출 30억 제한 프랜차이즈 OX, 환불 규정, 온누리상품권 비교 등 실전 가이드."
+  ogImage="/images/thumbs/guide-merchant.jpg"
 >
-  <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-8">
-    <header>
-      <nav class="text-xs text-slate-500 mb-2">
-        <a href="/" class="hover:text-slate-900">홈</a> / <span class="text-slate-800 font-semibold">가이드 글</span>
-      </nav>
-      <h1 class="text-2xl sm:text-4xl font-black text-slate-900">지역사랑상품권 실전 가이드 · 정책 글</h1>
-      <p class="text-sm sm:text-base text-slate-600 mt-2">
-        월초 오픈런, 소득공제, 가맹점 사용 제한, 환불 규정, 여행 활용법까지 꼭 알아야 할 핵심 정보를 정리했습니다.
-      </p>
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-8">
+    <header class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+      <div>
+        <nav class="text-xs text-slate-500 mb-2">
+          <a href="/" class="hover:text-slate-900">홈</a> / <span class="text-slate-800 font-semibold">혜택 가이드</span>
+        </nav>
+        <h1 class="text-2xl sm:text-4xl font-black text-slate-900 tracking-tight">지역사랑상품권 실전 혜택 가이드</h1>
+        <p class="text-sm sm:text-base text-slate-600 mt-2">
+          월초 오픈런, 소득공제 30~40%, 가맹점 사용 제한, 환불 규정, 온누리 비교, 여행 활용법까지 꼭 알아야 할 핵심 정보를 주제별로 정리했습니다.
+        </p>
+      </div>
+      <a
+        href="/guide"
+        class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-bold shadow-sm transition self-start lg:self-auto shrink-0"
+      >
+        필수 규정 한눈에 보기 (환불·온누리 비교표) →
+      </a>
     </header>
 
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-      {articles.map((art) => (
-        <a
-          href={`/articles/${art.slug}`}
-          class="group bg-white rounded-2xl border border-slate-200 hover:border-sky-400 hover:shadow-md p-6 flex flex-col justify-between gap-4 transition"
-        >
-          <div>
-            <div class="flex items-center justify-between gap-2 mb-3">
-              <span class="px-2.5 py-0.5 rounded-md bg-sky-50 text-sky-700 text-xs font-bold">
-                {art.category}
-              </span>
-              <span class="text-xs text-slate-400">{art.updatedAt}</span>
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      {articles.map((art) => {
+        const thumb = getArticleThumbnail(art.slug, art.category);
+        return (
+          <a
+            href={`/articles/${art.slug}`}
+            class="group bg-white rounded-2xl border border-slate-200 hover:border-sky-400 hover:shadow-lg overflow-hidden flex flex-col justify-between transition"
+          >
+            <div>
+              <div class="relative aspect-[16/9] w-full overflow-hidden bg-slate-100">
+                <img
+                  src={thumb}
+                  alt={art.title}
+                  loading="lazy"
+                  class="w-full h-full object-cover group-hover:scale-105 transition duration-500"
+                />
+                <div class="absolute inset-0 bg-gradient-to-t from-slate-900/45 via-transparent to-transparent" />
+                <div class="absolute top-3 left-3 flex items-center gap-2">
+                  <span class="px-2.5 py-0.5 rounded-full bg-white/95 text-sky-800 text-xs font-extrabold shadow-xs">
+                    {art.category}
+                  </span>
+                </div>
+                <span class="absolute bottom-2.5 right-3 px-2 py-0.5 rounded-md bg-slate-900/70 text-white text-[11px] font-semibold backdrop-blur-xs">
+                  {art.updatedAt}
+                </span>
+              </div>
+
+              <div class="p-5">
+                <h2 class="font-extrabold text-lg text-slate-900 group-hover:text-sky-700 leading-snug transition line-clamp-2">
+                  {art.title}
+                </h2>
+                <p class="text-xs sm:text-sm text-slate-600 mt-2.5 leading-relaxed line-clamp-3">
+                  {art.summary}
+                </p>
+              </div>
             </div>
-            <h2 class="font-extrabold text-lg text-slate-900 group-hover:text-sky-700 leading-snug transition">
-              {art.title}
-            </h2>
-            <p class="text-xs sm:text-sm text-slate-600 mt-2 leading-relaxed line-clamp-3">
-              {art.summary}
-            </p>
-          </div>
-          <span class="text-xs font-bold text-sky-600">자세히 읽기 →</span>
-        </a>
-      ))}
+
+            <div class="px-5 pb-5 pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
+              <span class="text-slate-400 font-medium">로컬페이맵 실전 가이드</span>
+              <span class="font-extrabold text-sky-600 group-hover:translate-x-0.5 transition">자세히 읽기 →</span>
+            </div>
+          </a>
+        );
+      })}
     </div>
   </div>
 </BaseLayout>
