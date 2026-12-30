@@ -79,6 +79,7 @@ export function getDefaultSiteSettings(env?: any): SiteSettings {
     naverVerification: 'ab6ae473f25a5b53eceb93d15d0ffa1d60ea29f7',
     googleVerification: '1wyc8Kxtpk_8p77Kfy38G-s56wwyvZ6aFO3PZ1v41I4',
     adsenseId: 'ca-pub-8620125805201461',
+    adsenseEnabled: false,
     adsenseSlotTop: '',
     adsenseSlotMid: '',
     adsenseSlotBottom: '',

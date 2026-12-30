@@ -1073,8 +1073,8 @@ export default function AdminConsole() {
                   <span className={`px-2 py-0.5 rounded-full ${data.kvStatus.connected ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>
                     KV {data.kvStatus.connected ? '연결' : '메모리'}
                   </span>
-                  <span className={`px-2 py-0.5 rounded-full ${data.settings.adsenseId ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-500'}`}>
-                    AdSense {data.settings.adsenseId ? 'ON' : 'OFF'}
+                  <span className={`px-2 py-0.5 rounded-full ${data.settings.adsenseId && data.settings.adsenseEnabled ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>
+                    AdSense {data.settings.adsenseId && data.settings.adsenseEnabled ? 'ON (IVT 보호)' : '일시중지 (OFF)'}
                   </span>
                   <span className={`px-2 py-0.5 rounded-full ${data.settings.naverAnalyticsId ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-500'}`}>
                     네이버WCS {data.settings.naverAnalyticsId ? 'ON' : 'OFF'}
@@ -2525,11 +2525,32 @@ export default function AdminConsole() {
                   />
                 </div>
                 <div className="sm:col-span-2 rounded-2xl border border-amber-200/80 bg-amber-50/50 p-4 space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-amber-200/70">
                     <div>
                       <h3 className="font-extrabold text-slate-900 text-xs sm:text-sm">
-                        수동 디스플레이 광고 슬롯 ID (선택 · 비워두면 자동 숨김)
+                        Google AdSense 광고 송출 제어 & 무효 트래픽(IVT) 3중 방어
                       </h3>
+                      <p className="text-[11px] text-slate-600 mt-0.5">
+                        자동 보호: ① 관리자 로그인 브라우저 광고 0건 차단 · ② 프리뷰(`*.pages.dev`) 차단 · ③ 자동화 브라우저(`WebDriver`) 차단
+                      </p>
+                    </div>
+                    <label className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white border border-slate-200 cursor-pointer shrink-0">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(settingsDraft.adsenseEnabled)}
+                        onChange={(e) => setSettingsDraft({ ...settingsDraft, adsenseEnabled: e.target.checked })}
+                        className="w-4 h-4 accent-sky-600"
+                      />
+                      <span className={`text-xs font-extrabold ${settingsDraft.adsenseEnabled ? 'text-emerald-700' : 'text-amber-700'}`}>
+                        {settingsDraft.adsenseEnabled ? '광고 송출 ON' : '광고 일시중지 (OFF)'}
+                      </span>
+                    </label>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h4 className="font-bold text-slate-800 text-xs">
+                        수동 디스플레이 광고 슬롯 ID (선택 · 비워두면 자동 숨김)
+                      </h4>
                       <p className="text-[11px] text-slate-600 mt-0.5">
                         AdSense 콘솔에서 생성한 디스플레이·멀티플렉스 광고 단위의 숫자 <code>data-ad-slot</code>을 입력하면 코드 배포 없이 즉시 노출됩니다.
                       </p>

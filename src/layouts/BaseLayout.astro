@@ -1,6 +1,7 @@
 ---
 import '../styles/global.css';
 import { getSiteSettings } from '../lib/store';
+import { shouldServeAdsense } from '../lib/adsense';
 
 interface Props {
   title?: string;
@@ -15,6 +16,7 @@ interface Props {
 
 const env = Astro.locals.runtime?.env;
 const settings = await getSiteSettings(env);
+const adsenseDecision = shouldServeAdsense(Astro.request, settings, Astro.url);
 
 const {
   title,
@@ -102,14 +104,21 @@ const navLinks = [
     )}
 
     {settings.adsenseId && (
-      <>
-        <meta name="google-adsense-account" content={settings.adsenseId} />
-        <script
-          async
-          src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${settings.adsenseId}`}
-          crossorigin="anonymous"
-        ></script>
-      </>
+      <meta name="google-adsense-account" content={settings.adsenseId} />
+    )}
+
+    {adsenseDecision.allowed && (
+      <script is:inline define:vars={{ adsenseClient: settings.adsenseId }}>
+        (function () {
+          // 4th IVT Guard (client-side): skip automated/WebDriver browsers
+          if (navigator.webdriver) return;
+          var s = document.createElement('script');
+          s.async = true;
+          s.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=' + encodeURIComponent(adsenseClient);
+          s.crossOrigin = 'anonymous';
+          document.head.appendChild(s);
+        })();
+      </script>
     )}
 
     {jsonLd && (

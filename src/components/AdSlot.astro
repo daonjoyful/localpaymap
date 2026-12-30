@@ -1,5 +1,6 @@
 ---
 import { getSiteSettings } from '../lib/store';
+import { shouldServeAdsense } from '../lib/adsense';
 
 export interface Props {
   position: 'top' | 'mid' | 'bottom' | 'multiplex';
@@ -9,6 +10,7 @@ export interface Props {
 const { position, className = '' } = Astro.props;
 const env = Astro.locals.runtime?.env;
 const settings = await getSiteSettings(env);
+const adsenseDecision = shouldServeAdsense(Astro.request, settings, Astro.url);
 
 const client = String(settings.adsenseId || '').trim();
 const slotMap: Record<Props['position'], string> = {
@@ -19,7 +21,7 @@ const slotMap: Record<Props['position'], string> = {
 };
 
 const slotId = slotMap[position] || '';
-const isValid = /^ca-pub-\d{10,20}$/.test(client) && /^\d{6,16}$/.test(slotId);
+const isValid = adsenseDecision.allowed && /^ca-pub-\d{10,20}$/.test(client) && /^\d{6,16}$/.test(slotId);
 const isMultiplex = position === 'multiplex';
 ---
 
@@ -43,7 +45,9 @@ const isMultiplex = position === 'multiplex';
     </div>
     <script is:inline>
       try {
-        (window.adsbygoogle = window.adsbygoogle || []).push({});
+        if (!navigator.webdriver) {
+          (window.adsbygoogle = window.adsbygoogle || []).push({});
+        }
       } catch (e) {}
     </script>
   </aside>

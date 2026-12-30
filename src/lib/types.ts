@@ -144,6 +144,7 @@ export interface SiteSettings {
   naverVerification: string;
   googleVerification: string;
   adsenseId: string;
+  adsenseEnabled?: boolean;
   adsenseSlotTop?: string;
   adsenseSlotMid?: string;
   adsenseSlotBottom?: string;
