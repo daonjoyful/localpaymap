@@ -1229,7 +1229,7 @@
       "allowNonResident": true,
       "isTravelHotspot": false,
       "populationDeclineBonus": false,
-      "note": "2026년 12월 기준 자치구별 5~10% 선할인(월 50~70만 원, 일부 자치구 페이백 병행). 2027년 1월 행안부 지침 및 자치구 예산에 따라 5~10% 선에서 발행 예정(서울페이+ 공지 확인)."
+      "note": "2027년 1월 기준 자치구별 예산·공고에 따라 5~10% 선할인(월 50~70만 원, 일부 자치구 페이백 병행). 설 명절 특별 발행 일정은 서울Pay+ 앱 공지 확인."
     },
     "merchants": {
       "summary": "서울특별시 관내 등록 소상공인 가맹점 (음식점, 전통시장, 병원·약국, 학원, 동네마트 등)",
@@ -1287,8 +1287,8 @@
       "metaDescription": "서울 서울특별시 서울사랑상품권 7% 선할인 혜택, 월 50만원 한도, 사용처(가맹점) 조회 및 앱 설치·이용방법 최신 정리.",
       "keywords": "서울사랑상품권, 서울특별시 지역화폐, 서울특별시 사랑상품권, 서울사랑상품권 가맹점, 서울사랑상품권 앱 설치, 서울Pay+"
     },
-    "updatedAt": "2026-12-30",
-    "verifiedMonth": "2026-12"
+    "updatedAt": "2027-01-01",
+    "verifiedMonth": "2027-01"
   },
   {
     "id": "seoul-seochogu",
@@ -2422,8 +2422,8 @@
     "officialUrl": "https://busandong100.kr/",
     "appId": "dongbaek",
     "benefit": {
-      "discountRate": 10,
-      "specialDiscountRate": 10,
+      "discountRate": 11,
+      "specialDiscountRate": 15,
       "benefitType": "캐시백",
       "monthlyLimit": 500000,
       "holdingLimit": 1500000,
@@ -2434,7 +2434,7 @@
       "allowNonResident": true,
       "isTravelHotspot": true,
       "populationDeclineBonus": false,
-      "note": "2026년 12월~2027년 1월 기준 연 매출 10억 이하 가맹점 10%, 10억~30억 이하 8% 캐시백(월 결제한도 50만 원, 30억 초과 미적용)."
+      "note": "2027년 1월 기준 연 매출 30억 원 이하 가맹점 11% 캐시백 상향 적용(월 결제한도 50만 원, 월 최대 5만 5,000원 환급 · 30억 초과 미적용)."
     },
     "merchants": {
       "summary": "부산광역시 관내 등록 소상공인 가맹점 (음식점, 전통시장, 병원·약국, 학원, 동네마트 등)",
@@ -2492,8 +2492,8 @@
       "metaDescription": "부산 부산광역시 동백전 10% 캐시백 혜택, 월 50만원 한도, 사용처(가맹점) 조회 및 앱 설치·이용방법 최신 정리.",
       "keywords": "동백전, 부산광역시 지역화폐, 부산광역시 사랑상품권, 동백전 가맹점, 동백전 앱 설치, 동백전"
     },
-    "updatedAt": "2026-12-30",
-    "verifiedMonth": "2026-12"
+    "updatedAt": "2027-01-01",
+    "verifiedMonth": "2027-01"
   },
   {
     "id": "daegu-gunwigun",
@@ -2609,7 +2609,7 @@
       "allowNonResident": true,
       "isTravelHotspot": false,
       "populationDeclineBonus": false,
-      "note": "10% 선할인 · 월 30만 원 한도(2026년 하반기 발행분은 조기 완판되어 잔액 사용 및 착한가격업소 +5% 운영, 2027년 1월 10%·30만 원 기준 신규 발행 예정)."
+      "note": "2027년 1월 기준 10% 선할인 · 월 30만 원 한도 기준 운영(신규 발행 일정 및 착한가격업소·배달앱 연계 혜택은 iM샵 앱 공지 확인)."
     },
     "merchants": {
       "summary": "대구광역시 관내 등록 소상공인 가맹점 (음식점, 전통시장, 병원·약국, 학원, 동네마트 등)",
@@ -2667,8 +2667,8 @@
       "metaDescription": "대구 대구광역시 대구로페이 10% 선할인 혜택, 월 30만원 한도, 사용처(가맹점) 조회 및 앱 설치·이용방법 최신 정리.",
       "keywords": "대구로페이, 대구광역시 지역화폐, 대구광역시 사랑상품권, 대구로페이 가맹점, 대구로페이 앱 설치, iM샵"
     },
-    "updatedAt": "2026-12-30",
-    "verifiedMonth": "2026-12"
+    "updatedAt": "2027-01-01",
+    "verifiedMonth": "2027-01"
   },
   {
     "id": "incheon-gyeyanggu",
@@ -3132,7 +3132,7 @@
       "allowNonResident": true,
       "isTravelHotspot": true,
       "populationDeclineBonus": false,
-      "note": "2026년 12월~2027년 1월 기준 연 매출 30억 이하 가맹점 10% 캐시백(월 결제한도 50만 원, 월 최대 5만 원 · 연수구 등 일부 구 자체 추가 혜택 별도)."
+      "note": "2027년 1월 기준 연 매출 30억 원 이하 가맹점 10% 캐시백(월 결제한도 50만 원, 월 최대 5만 원 · 연수구 등 일부 자치구 추가 캐시백 별도)."
     },
     "merchants": {
       "summary": "인천광역시 관내 등록 소상공인 가맹점 (음식점, 전통시장, 병원·약국, 학원, 동네마트 등)",
@@ -3190,8 +3190,8 @@
       "metaDescription": "인천 인천광역시 인천e음 10% 캐시백 혜택, 월 50만원 한도, 사용처(가맹점) 조회 및 앱 설치·이용방법 최신 정리.",
       "keywords": "인천e음, 인천광역시 지역화폐, 인천광역시 사랑상품권, 인천e음 가맹점, 인천e음 앱 설치, 인천e음"
     },
-    "updatedAt": "2026-12-30",
-    "verifiedMonth": "2026-12"
+    "updatedAt": "2027-01-01",
+    "verifiedMonth": "2027-01"
   },
   {
     "id": "gwangju-main",
@@ -3219,7 +3219,7 @@
       "allowNonResident": true,
       "isTravelHotspot": false,
       "populationDeclineBonus": false,
-      "note": "2026년 12월~2027년 1월 기본 10% · 월 50만 원 한도 유지(2027년 7월 전남·광주 통합 지역사랑상품권 개편 예정, 현행 체계 유지)."
+      "note": "2027년 1월 기준 기본 10% 할인·캐시백 · 월 50만 원 한도 유지(월 최대 5만 원 혜택 · 2027년 7월 전남·광주 통합 개편 전까지 현행 유지)."
     },
     "merchants": {
       "summary": "광주광역시 관내 등록 소상공인 가맹점 (음식점, 전통시장, 병원·약국, 학원, 동네마트 등)",
@@ -3277,8 +3277,8 @@
       "metaDescription": "광주 광주광역시 광주상생카드 10% 선할인·캐시백 혜택, 월 50만원 한도, 사용처(가맹점) 조회 및 앱 설치·이용방법 최신 정리.",
       "keywords": "광주상생카드, 광주광역시 지역화폐, 광주광역시 사랑상품권, 광주상생카드 가맹점, 광주상생카드 앱 설치, 광주상생카드"
     },
-    "updatedAt": "2026-12-30",
-    "verifiedMonth": "2026-12"
+    "updatedAt": "2027-01-01",
+    "verifiedMonth": "2027-01"
   },
   {
     "id": "daejeon-main",
@@ -3306,7 +3306,7 @@
       "allowNonResident": true,
       "isTravelHotspot": false,
       "populationDeclineBonus": false,
-      "note": "2027년 1월부터 캐시백 10%→11% 상향 적용(월 충전한도 50만 원 · 전통시장/복지대상자 2% 추가 및 축제·명절 최대 16% 탄력 운영)."
+      "note": "2027년 1월부터 캐시백 11% 상향 적용(월 충전한도 50만 원, 월 최대 5만 5,000원 · 전통시장/복지대상자 2% 추가 및 명절·축제 최대 16%)."
     },
     "merchants": {
       "summary": "대전광역시 관내 등록 소상공인 가맹점 (음식점, 전통시장, 병원·약국, 학원, 동네마트 등)",
@@ -3364,8 +3364,8 @@
       "metaDescription": "대전 대전광역시 대전사랑카드 (구 온통대전) 11% 캐시백 혜택, 월 50만원 한도, 사용처(가맹점) 조회 및 앱 설치·이용방법 최신 정리.",
       "keywords": "대전사랑카드 (구 온통대전), 대전광역시 지역화폐, 대전광역시 사랑상품권, 대전사랑카드 (구 온통대전) 가맹점, 대전사랑카드 (구 온통대전) 앱 설치, 대전사랑카드"
     },
-    "updatedAt": "2026-12-30",
-    "verifiedMonth": "2026-12"
+    "updatedAt": "2027-01-01",
+    "verifiedMonth": "2027-01"
   },
   {
     "id": "daejeon-junggu",
@@ -3479,7 +3479,7 @@
       "allowNonResident": true,
       "isTravelHotspot": false,
       "populationDeclineBonus": false,
-      "note": "2026년 12월~2027년 1월 연중 기본 10% 적립 · 월 결제 30만 원까지 적립(구매·보유 한도 100만 원, 울산몰·울산페달 5% 추가 적립)."
+      "note": "2027년 1월 기준 연중 기본 10% 후적립 · 월 결제 30만 원 한도(보유한도 100만 원, 전통시장·착한가격업소 및 울산몰·울산페달 추가 적립)."
     },
     "merchants": {
       "summary": "울산광역시 관내 등록 소상공인 가맹점 (음식점, 전통시장, 병원·약국, 학원, 동네마트 등)",
@@ -3537,8 +3537,8 @@
       "metaDescription": "울산 울산광역시 울산페이 10% 캐시백(적립) 혜택, 월 30만원 한도, 사용처(가맹점) 조회 및 앱 설치·이용방법 최신 정리.",
       "keywords": "울산페이, 울산광역시 지역화폐, 울산광역시 사랑상품권, 울산페이 가맹점, 울산페이 앱 설치, 울산페이"
     },
-    "updatedAt": "2026-12-30",
-    "verifiedMonth": "2026-12"
+    "updatedAt": "2027-01-01",
+    "verifiedMonth": "2027-01"
   },
   {
     "id": "sejong-main",
@@ -3566,7 +3566,7 @@
       "allowNonResident": true,
       "isTravelHotspot": false,
       "populationDeclineBonus": false,
-      "note": "2027년 1월부터 선착순→연중 상시 충전 전환 및 캐시백 10%→11% 상향(월 충전한도 50만 원, 캐시백 적용은 월 결제액 20만 원까지 최대 2.2만 원)."
+      "note": "2027년 1월 1일부터 선착순 폐지→연중 상시 충전 전환 및 캐시백 11% 상향(월 충전한도 50만 원, 캐시백은 월 결제 20만 원까지 최대 2만 2,000원)."
     },
     "merchants": {
       "summary": "세종특별자치시 관내 등록 소상공인 가맹점 (음식점, 전통시장, 병원·약국, 학원, 동네마트 등)",
@@ -3624,8 +3624,8 @@
       "metaDescription": "세종 세종특별자치시 여민전 11% 캐시백 혜택, 월 20만원 한도, 사용처(가맹점) 조회 및 앱 설치·이용방법 최신 정리.",
       "keywords": "여민전, 세종특별자치시 지역화폐, 세종특별자치시 사랑상품권, 여민전 가맹점, 여민전 앱 설치, 여민전"
     },
-    "updatedAt": "2026-12-30",
-    "verifiedMonth": "2026-12"
+    "updatedAt": "2027-01-01",
+    "verifiedMonth": "2027-01"
   },
   {
     "id": "gyeonggi-gapyeonggun",
@@ -3642,10 +3642,10 @@
     "officialUrl": "https://www.gp.go.kr/portal/selectBbsNttList.do?bbsNo=528&key=2141",
     "appId": "gyeonggi",
     "benefit": {
-      "discountRate": 12,
-      "specialDiscountRate": 15,
+      "discountRate": 13,
+      "specialDiscountRate": 18,
       "benefitType": "인센티브(충전 보너스)",
-      "monthlyLimit": 1000000,
+      "monthlyLimit": 600000,
       "holdingLimit": 1500000,
       "taxDeductionRate": 30,
       "traditionalMarketTaxRate": 40,
@@ -3654,7 +3654,7 @@
       "allowNonResident": true,
       "isTravelHotspot": true,
       "populationDeclineBonus": true,
-      "note": "2026년 3월 이후 인센티브 12% 상향, 2026년 10~12월 월 충전한도 100만 원 운영(착한가격업소 추가 5% 별도). 2027년 1월 신년 예산 공지 확인 권장."
+      "note": "2027년 1월부터 인센티브 13% 상향 · 평달 충전한도 60만 원(설·추석 명절 및 특별 행사 기간 한도 100만 원 + 추가 캐시백 5% 포함 최대 18% 혜택)."
     },
     "merchants": {
       "summary": "가평군 관내 등록 소상공인 가맹점 (음식점, 전통시장, 병원·약국, 학원, 동네마트 등)",
@@ -3712,8 +3712,8 @@
       "metaDescription": "경기 가평군 가평사랑상품권 (가평GP페이) 12% 인센티브(충전 보너스) 혜택, 월 100만원 한도, 사용처(가맹점) 조회 및 앱 설치·이용방법 최신 정리.",
       "keywords": "가평사랑상품권, 가평군 지역화폐, 가평군 사랑상품권, 가평사랑상품권 가맹점, 가평사랑상품권 앱 설치, 경기지역화폐"
     },
-    "updatedAt": "2026-12-30",
-    "verifiedMonth": "2026-12"
+    "updatedAt": "2027-01-01",
+    "verifiedMonth": "2027-01"
   },
   {
     "id": "gyeonggi-main",
@@ -4345,7 +4345,7 @@
       "allowNonResident": true,
       "isTravelHotspot": false,
       "populationDeclineBonus": false,
-      "note": "2027년 1월부터 월 충전한도 20만→50만 원 대폭 상향(평월 8%, 명절 15% · 보유한도 100만 원으로 조정)."
+      "note": "2027년 1월부터 월 충전한도 50만 원 대폭 상향(평월 8%, 명절 15% · 보유한도 100만 원)."
     },
     "merchants": {
       "summary": "김포시 관내 등록 소상공인 가맹점 (음식점, 전통시장, 병원·약국, 학원, 동네마트 등)",
@@ -4403,8 +4403,8 @@
       "metaDescription": "경기 김포시 김포페이 8% 인센티브 혜택, 월 50만원 한도, 사용처(가맹점) 조회 및 앱 설치·이용방법 최신 정리.",
       "keywords": "김포페이, 김포시 지역화폐, 김포시 사랑상품권, 김포페이 가맹점, 김포페이 앱 설치, 착한페이"
     },
-    "updatedAt": "2026-12-30",
-    "verifiedMonth": "2026-12"
+    "updatedAt": "2027-01-01",
+    "verifiedMonth": "2027-01"
   },
   {
     "id": "gyeonggi-namyangjusi",
@@ -4490,8 +4490,8 @@
       "metaDescription": "경기 남양주시 Thank You Pay-N 10% 인센티브 혜택, 월 30만원 한도, 사용처(가맹점) 조회 및 앱 설치·이용방법 최신 정리.",
       "keywords": "Thank You Pay-N, 남양주시 지역화폐, 남양주시 사랑상품권, Thank You Pay-N 가맹점, Thank You Pay-N 앱 설치, 경기지역화폐"
     },
-    "updatedAt": "2026-12-30",
-    "verifiedMonth": "2026-12"
+    "updatedAt": "2027-01-01",
+    "verifiedMonth": "2027-01"
   },
   {
     "id": "gyeonggi-dongducheonsi",
@@ -4681,10 +4681,10 @@
     "officialUrl": "https://www.seongnam.go.kr/city/1000327/10201/contents.do",
     "appId": "chak",
     "benefit": {
-      "discountRate": 6,
+      "discountRate": 8,
       "specialDiscountRate": 10,
       "benefitType": "선할인",
-      "monthlyLimit": 500000,
+      "monthlyLimit": 300000,
       "holdingLimit": 1500000,
       "taxDeductionRate": 30,
       "traditionalMarketTaxRate": 40,
@@ -4693,7 +4693,7 @@
       "allowNonResident": true,
       "isTravelHotspot": false,
       "populationDeclineBonus": false,
-      "note": "평시 6% 할인 · 월 50만 원 한도(경기지역화폐 앱이 아닌 지역상품권 chak 앱 사용 · 명절 및 경기도 통큰세일 기간 별도 추가 혜택)."
+      "note": "2027년 1월 기준 상시 할인율 8%로 상향 · 월 구매한도 30만 원 조정(경기지역화폐 앱이 아닌 지역상품권 chak 앱 사용 · 명절 및 소비 촉진 기간 별도 추가 혜택)."
     },
     "merchants": {
       "summary": "성남시 관내 등록 소상공인 가맹점 (음식점, 전통시장, 병원·약국, 학원, 동네마트 등)",
@@ -4751,8 +4751,8 @@
       "metaDescription": "경기 성남시 성남사랑상품권 6% 선할인 혜택, 월 50만원 한도, 사용처(가맹점) 조회 및 앱 설치·이용방법 최신 정리.",
       "keywords": "성남사랑상품권, 성남시 지역화폐, 성남시 사랑상품권, 성남사랑상품권 가맹점, 성남사랑상품권 앱 설치, 지역상품권 chak"
     },
-    "updatedAt": "2026-12-30",
-    "verifiedMonth": "2026-12"
+    "updatedAt": "2027-01-01",
+    "verifiedMonth": "2027-01"
   },
   {
     "id": "gyeonggi-suwonsi",
@@ -4780,7 +4780,7 @@
       "allowNonResident": true,
       "isTravelHotspot": true,
       "populationDeclineBonus": false,
-      "note": "2027년 1월 1일부터 월 충전한도 50만→30만 원 개편(인센티브 10% 연중 유지 · 2/5/9/11월 연 4회 특별 소비촉진 결제 10% 추가 캐시백 신설)."
+      "note": "2027년 1월 1일부터 월 충전한도 30만 원 개편(인센티브 10% 연중 유지 · 2/5/9/11월 연 4회 결제금액 10% 추가 캐시백 행사 신설)."
     },
     "merchants": {
       "summary": "수원시 관내 등록 소상공인 가맹점 (음식점, 전통시장, 병원·약국, 학원, 동네마트 등)",
@@ -4838,8 +4838,8 @@
       "metaDescription": "경기 수원시 수원페이 10% 인센티브 혜택, 월 30만원 한도, 사용처(가맹점) 조회 및 앱 설치·이용방법 최신 정리.",
       "keywords": "수원페이, 수원시 지역화폐, 수원시 사랑상품권, 수원페이 가맹점, 수원페이 앱 설치, 경기지역화폐"
     },
-    "updatedAt": "2026-12-30",
-    "verifiedMonth": "2026-12"
+    "updatedAt": "2027-01-01",
+    "verifiedMonth": "2027-01"
   },
   {
     "id": "gyeonggi-siheungsi",
@@ -4868,7 +4868,7 @@
       "allowNonResident": true,
       "isTravelHotspot": false,
       "populationDeclineBonus": false,
-      "note": "2027년 1월 1일부터 평시 월 구매한도 30만→20만 원 조정(명절 달 30만 원 · 모바일 시루 오픈 시각 오전 9시로 변경)."
+      "note": "2027년 1월 1일부터 평시 월 구매한도 20만 원 조정(명절 달 30만 원 · 모바일 시루 오픈 시각 오전 9시)."
     },
     "merchants": {
       "summary": "시흥시 관내 등록 소상공인 가맹점 (음식점, 전통시장, 병원·약국, 학원, 동네마트 등)",
@@ -4926,8 +4926,8 @@
       "metaDescription": "경기 시흥시 시흥화폐 시루 10% 선할인 혜택, 월 20만원 한도, 사용처(가맹점) 조회 및 앱 설치·이용방법 최신 정리.",
       "keywords": "시흥화폐 시루, 시흥시 지역화폐, 시흥시 사랑상품권, 시흥화폐 시루 가맹점, 시흥화폐 시루 앱 설치, 지역상품권 chak"
     },
-    "updatedAt": "2026-12-30",
-    "verifiedMonth": "2026-12"
+    "updatedAt": "2027-01-01",
+    "verifiedMonth": "2027-01"
   },
   {
     "id": "gyeonggi-ansansi",
@@ -5014,8 +5014,8 @@
       "metaDescription": "경기 안산시 안산화폐 다온 10% 인센티브 혜택, 월 50만원 한도, 사용처(가맹점) 조회 및 앱 설치·이용방법 최신 정리.",
       "keywords": "안산화폐 다온, 안산시 지역화폐, 안산시 사랑상품권, 안산화폐 다온 가맹점, 안산화폐 다온 앱 설치, 경기지역화폐"
     },
-    "updatedAt": "2026-12-30",
-    "verifiedMonth": "2026-12"
+    "updatedAt": "2027-01-01",
+    "verifiedMonth": "2027-01"
   },
   {
     "id": "gyeonggi-anseongsi",
@@ -5646,7 +5646,7 @@
       "allowNonResident": true,
       "isTravelHotspot": false,
       "populationDeclineBonus": false,
-      "note": "2026년 하반기~2027년 1월 기준 10% 인센티브 · 월 충전한도 30만 원(월 최대 3만 원 혜택) 유지 운영."
+      "note": "2027년 1월 기준 10% 인센티브 · 월 충전한도 30만 원 유지(월 최대 3만 원 혜택 · 충전 개시 시점 공정 대기열 시스템 적용)."
     },
     "merchants": {
       "summary": "용인시 관내 등록 소상공인 가맹점 (음식점, 전통시장, 병원·약국, 학원, 동네마트 등)",
@@ -5704,8 +5704,8 @@
       "metaDescription": "경기 용인시 용인와이페이 10% 인센티브 혜택, 월 30만원 한도, 사용처(가맹점) 조회 및 앱 설치·이용방법 최신 정리.",
       "keywords": "용인와이페이, 용인시 지역화폐, 용인시 사랑상품권, 용인와이페이 가맹점, 용인와이페이 앱 설치, 경기지역화폐"
     },
-    "updatedAt": "2026-12-30",
-    "verifiedMonth": "2026-12"
+    "updatedAt": "2027-01-01",
+    "verifiedMonth": "2027-01"
   },
   {
     "id": "gyeonggi-uiwangsi",
@@ -5992,7 +5992,7 @@
       "allowNonResident": true,
       "isTravelHotspot": false,
       "populationDeclineBonus": false,
-      "note": "2027년 1월 1일부터 평달 충전한도 70만→50만 원 조정(인센티브 10% 유지 · 설/가정의달/추석 2·5·9월은 70만 원, 보유한도 200만 원)."
+      "note": "2027년 1월 1일부터 평달 충전한도 50만 원 조정(인센티브 10% 유지 · 설/가정의달/추석 2·5·9월 70만 원, 보유한도 200만 원)."
     },
     "merchants": {
       "summary": "파주시 관내 등록 소상공인 가맹점 (음식점, 전통시장, 병원·약국, 학원, 동네마트 등)",
@@ -6050,8 +6050,8 @@
       "metaDescription": "경기 파주시 파주페이 10% 인센티브 혜택, 월 50만원 한도, 사용처(가맹점) 조회 및 앱 설치·이용방법 최신 정리.",
       "keywords": "파주페이, 파주시 지역화폐, 파주시 사랑상품권, 파주페이 가맹점, 파주페이 앱 설치, 경기지역화폐"
     },
-    "updatedAt": "2026-12-30",
-    "verifiedMonth": "2026-12"
+    "updatedAt": "2027-01-01",
+    "verifiedMonth": "2027-01"
   },
   {
     "id": "gyeonggi-pyeongtaeksi",
@@ -6339,7 +6339,7 @@
       "allowNonResident": true,
       "isTravelHotspot": false,
       "populationDeclineBonus": false,
-      "note": "2026년 하반기~2027년 1월 기준 10% 인센티브 · 월 충전한도 50만 원(월 최대 5만 원 혜택) 유지 운영."
+      "note": "2027년 1월 기준 10% 인센티브 · 월 충전한도 50만 원 유지(월 최대 5만 원 혜택 · 대규모 발행 지속)."
     },
     "merchants": {
       "summary": "화성시 관내 등록 소상공인 가맹점 (음식점, 전통시장, 병원·약국, 학원, 동네마트 등)",
@@ -6397,8 +6397,8 @@
       "metaDescription": "경기 화성시 행복화성지역화폐 10% 인센티브 혜택, 월 50만원 한도, 사용처(가맹점) 조회 및 앱 설치·이용방법 최신 정리.",
       "keywords": "행복화성지역화폐, 화성시 지역화폐, 화성시 사랑상품권, 행복화성지역화폐 가맹점, 행복화성지역화폐 앱 설치, 경기지역화폐"
     },
-    "updatedAt": "2026-12-30",
-    "verifiedMonth": "2026-12"
+    "updatedAt": "2027-01-01",
+    "verifiedMonth": "2027-01"
   },
   {
     "id": "gangwon-gangreungsi",
@@ -6414,10 +6414,10 @@
     "officialUrl": "https://www.gn.go.kr/www/contents.do?key=3253",
     "appId": "bplpay",
     "benefit": {
-      "discountRate": 8,
-      "specialDiscountRate": 10,
+      "discountRate": 13,
+      "specialDiscountRate": 15,
       "benefitType": "캐시백",
-      "monthlyLimit": 300000,
+      "monthlyLimit": 500000,
       "holdingLimit": 1500000,
       "taxDeductionRate": 30,
       "traditionalMarketTaxRate": 40,
@@ -6426,7 +6426,7 @@
       "allowNonResident": true,
       "isTravelHotspot": true,
       "populationDeclineBonus": false,
-      "note": "기본 8% 캐시백(연말·특별 행사 기간 10~15% 변동) · 월 30~50만 원 탄력 운영(보유한도 200만 원, 착한가격업소 추가 캐시백)."
+      "note": "2027년 1월 기준 연중 상시 13% 캐시백 · 월 혜택 한도 50만 원 대폭 상향(월 최대 6만 5,000원 환급 · 보유한도 200만 원, 착한가격업소 추가 혜택)."
     },
     "merchants": {
       "summary": "강릉시 관내 등록 소상공인 가맹점 (음식점, 전통시장, 병원·약국, 학원, 동네마트 등)",
@@ -6484,8 +6484,8 @@
       "metaDescription": "강원 강릉시 강릉페이 8% 캐시백 혜택, 월 30만원 한도, 사용처(가맹점) 조회 및 앱 설치·이용방법 최신 정리.",
       "keywords": "강릉페이, 강릉시 지역화폐, 강릉시 사랑상품권, 강릉페이 가맹점, 강릉페이 앱 설치, 비플페이"
     },
-    "updatedAt": "2026-12-30",
-    "verifiedMonth": "2026-12"
+    "updatedAt": "2027-01-01",
+    "verifiedMonth": "2027-01"
   },
   {
     "id": "gangwon-main",
@@ -6847,8 +6847,8 @@
     "officialUrl": "https://giftcard.sokcho.go.kr/kr",
     "appId": "bplpay",
     "benefit": {
-      "discountRate": 10,
-      "specialDiscountRate": 10,
+      "discountRate": 13,
+      "specialDiscountRate": 15,
       "benefitType": "선할인·캐시백",
       "monthlyLimit": 400000,
       "holdingLimit": 1500000,
@@ -6859,7 +6859,7 @@
       "allowNonResident": true,
       "isTravelHotspot": true,
       "populationDeclineBonus": false,
-      "note": "기본 10%(행사 시 최대 15% + 캐시백 병행) · 월 구매한도 40~50만 원, 개인 보유한도 100만 원 운영."
+      "note": "2027년 1월 기준 기본 할인율 10%→13% 상향 · 1인당 월 구매한도 40만 원(월 최대 5만 2,000원 혜택, 개인 보유한도 100만 원)."
     },
     "merchants": {
       "summary": "속초시 관내 등록 소상공인 가맹점 (음식점, 전통시장, 병원·약국, 학원, 동네마트 등)",
@@ -6917,8 +6917,8 @@
       "metaDescription": "강원 속초시 속초사랑상품권 10% 선할인·캐시백 혜택, 월 40만원 한도, 사용처(가맹점) 조회 및 앱 설치·이용방법 최신 정리.",
       "keywords": "속초사랑상품권, 속초시 지역화폐, 속초시 사랑상품권, 속초사랑상품권 가맹점, 속초사랑상품권 앱 설치, 비플페이"
     },
-    "updatedAt": "2026-12-30",
-    "verifiedMonth": "2026-12"
+    "updatedAt": "2027-01-01",
+    "verifiedMonth": "2027-01"
   },
   {
     "id": "gangwon-yanggugun",
@@ -7524,8 +7524,8 @@
       "metaDescription": "강원 춘천시 춘천사랑상품권 10% 선할인 혜택, 월 45만원 한도, 사용처(가맹점) 조회 및 앱 설치·이용방법 최신 정리.",
       "keywords": "춘천사랑상품권, 춘천시 지역화폐, 춘천시 사랑상품권, 춘천사랑상품권 가맹점, 춘천사랑상품권 앱 설치, 비플페이"
     },
-    "updatedAt": "2026-12-30",
-    "verifiedMonth": "2026-12"
+    "updatedAt": "2027-01-01",
+    "verifiedMonth": "2027-01"
   },
   {
     "id": "gangwon-taebaeksi",
@@ -8758,8 +8758,8 @@
     "officialUrl": "https://www.cheongju.go.kr/www/contents.do?key=22212",
     "appId": "cheongjupay",
     "benefit": {
-      "discountRate": 10,
-      "specialDiscountRate": 10,
+      "discountRate": 11,
+      "specialDiscountRate": 16,
       "benefitType": "캐시백",
       "monthlyLimit": 300000,
       "holdingLimit": 1500000,
@@ -8770,7 +8770,7 @@
       "allowNonResident": true,
       "isTravelHotspot": false,
       "populationDeclineBonus": false,
-      "note": "2026년 12월 한시 13%·100만 원 운영 후 2027년 1월 기본 10% · 월 30만 원 전환(착한가격업소 +5% 추가, 최대 15%)."
+      "note": "2027년 1월 기준 기본 인센티브 11% 상향 · 월 충전한도 30만 원(월 최대 3만 3,000원 · 착한가격업소 이용 시 추가 5% 혜택)."
     },
     "merchants": {
       "summary": "청주시 관내 등록 소상공인 가맹점 (음식점, 전통시장, 병원·약국, 학원, 동네마트 등)",
@@ -8828,8 +8828,8 @@
       "metaDescription": "충북 청주시 청주페이 10% 캐시백 혜택, 월 30만원 한도, 사용처(가맹점) 조회 및 앱 설치·이용방법 최신 정리.",
       "keywords": "청주페이, 청주시 지역화폐, 청주시 사랑상품권, 청주페이 가맹점, 청주페이 앱 설치, 청주페이"
     },
-    "updatedAt": "2026-12-30",
-    "verifiedMonth": "2026-12"
+    "updatedAt": "2027-01-01",
+    "verifiedMonth": "2027-01"
   },
   {
     "id": "chungbuk-chungjusi",
@@ -9886,10 +9886,10 @@
     "officialUrl": "https://www.cheonan.go.kr/kor/sub06_08_01_01.do",
     "appId": "cheonan",
     "benefit": {
-      "discountRate": 10,
-      "specialDiscountRate": 10,
+      "discountRate": 11,
+      "specialDiscountRate": 16,
       "benefitType": "캐시백",
-      "monthlyLimit": 500000,
+      "monthlyLimit": 400000,
       "holdingLimit": 1500000,
       "taxDeductionRate": 30,
       "traditionalMarketTaxRate": 40,
@@ -9898,7 +9898,7 @@
       "allowNonResident": true,
       "isTravelHotspot": false,
       "populationDeclineBonus": false,
-      "note": "기본 10% 캐시백(2026년 12월 연말 한시 70만 원 확대, 평시 50만 원 기준 · 착한가격업소 +5% 추가). 2027년 1월 천안시 공지 확인."
+      "note": "2027년 1월 기준 일반 기간 월 결제 40만 원까지 11% 캐시백(40만~100만 원 구간 1% 추가, 월 최대 5만 원 · 명절 기간 50만 원까지 16% 확대)."
     },
     "merchants": {
       "summary": "천안시 관내 등록 소상공인 가맹점 (음식점, 전통시장, 병원·약국, 학원, 동네마트 등)",
@@ -9956,8 +9956,8 @@
       "metaDescription": "충남 천안시 천안사랑카드 10% 캐시백 혜택, 월 50만원 한도, 사용처(가맹점) 조회 및 앱 설치·이용방법 최신 정리.",
       "keywords": "천안사랑카드, 천안시 지역화폐, 천안시 사랑상품권, 천안사랑카드 가맹점, 천안사랑카드 앱 설치, 천안사랑카드"
     },
-    "updatedAt": "2026-12-30",
-    "verifiedMonth": "2026-12"
+    "updatedAt": "2027-01-01",
+    "verifiedMonth": "2027-01"
   },
   {
     "id": "chungnam-cheongyanggun",
@@ -11207,7 +11207,7 @@
       "allowNonResident": true,
       "isTravelHotspot": true,
       "populationDeclineBonus": false,
-      "note": "2027년부터 총 11% 혜택(충전 인센티브 1% + 결제 캐시백 10%) · 월 충전한도 20만 원(연 240만 원, 총 발행 2,500억 원 확대)."
+      "note": "2027년 1월부터 총 11% 혜택(충전 인센티브 1% + 결제 캐시백 10%) · 월 충전한도 20만 원(연 240만 원)."
     },
     "merchants": {
       "summary": "전주시 관내 등록 소상공인 가맹점 (음식점, 전통시장, 병원·약국, 학원, 동네마트 등)",
@@ -11265,8 +11265,8 @@
       "metaDescription": "전북 전주시 전주사랑상품권 11% 인센티브+캐시백 혜택, 월 20만원 한도, 사용처(가맹점) 조회 및 앱 설치·이용방법 최신 정리.",
       "keywords": "전주사랑상품권, 전주시 지역화폐, 전주시 사랑상품권, 전주사랑상품권 가맹점, 전주사랑상품권 앱 설치, 전주사랑상품권"
     },
-    "updatedAt": "2026-12-30",
-    "verifiedMonth": "2026-12"
+    "updatedAt": "2027-01-01",
+    "verifiedMonth": "2027-01"
   },
   {
     "id": "jeonbuk-jeongeupsi",
@@ -12510,10 +12510,10 @@
     "officialUrl": "https://www.yeosu.go.kr/www/sphere/industry/consumer/voucher",
     "appId": "chak",
     "benefit": {
-      "discountRate": 10,
-      "specialDiscountRate": 10,
+      "discountRate": 13,
+      "specialDiscountRate": 18,
       "benefitType": "선할인·캐시백",
-      "monthlyLimit": 500000,
+      "monthlyLimit": 300000,
       "holdingLimit": 1500000,
       "taxDeductionRate": 30,
       "traditionalMarketTaxRate": 40,
@@ -12522,7 +12522,7 @@
       "allowNonResident": true,
       "isTravelHotspot": true,
       "populationDeclineBonus": false,
-      "note": "2026년 12월 연말 특별 최대 20%(선할인 10%+결제 10%) 운영 후 2027년 1월 평시 10% · 월 30~50만 원 전환 예정."
+      "note": "2027년 1월 기준 섬섬여수페이 상시 13%(충전 시 9%+결제 시 4% 복합 적용) · 월 구매한도 30만 원(특별할인 기간 50만 원, 골목형 상점가 추가 5% 최대 18%)."
     },
     "merchants": {
       "summary": "여수시 관내 등록 소상공인 가맹점 (음식점, 전통시장, 병원·약국, 학원, 동네마트 등)",
@@ -12580,8 +12580,8 @@
       "metaDescription": "전남 여수시 여수사랑상품권 10% 선할인·캐시백 혜택, 월 50만원 한도, 사용처(가맹점) 조회 및 앱 설치·이용방법 최신 정리.",
       "keywords": "여수사랑상품권, 여수시 지역화폐, 여수시 사랑상품권, 여수사랑상품권 가맹점, 여수사랑상품권 앱 설치, 지역상품권 chak"
     },
-    "updatedAt": "2026-12-30",
-    "verifiedMonth": "2026-12"
+    "updatedAt": "2027-01-01",
+    "verifiedMonth": "2027-01"
   },
   {
     "id": "jeonnam-yeonggwanggun",
@@ -13486,7 +13486,7 @@
       "allowNonResident": true,
       "isTravelHotspot": true,
       "populationDeclineBonus": false,
-      "note": "2027년 1월부터 13% 캐시백 적용 계획 · 월 사용액 50만 원 한도(2년 연속 우수 지자체 선정)."
+      "note": "2027년 1월 기준 13% 캐시백 · 월 사용액 50만 원 한도 적용(월 최대 6만 5,000원 혜택)."
     },
     "merchants": {
       "summary": "경주시 관내 등록 소상공인 가맹점 (음식점, 전통시장, 병원·약국, 학원, 동네마트 등)",
@@ -13544,8 +13544,8 @@
       "metaDescription": "경북 경주시 경주페이 13% 캐시백 혜택, 월 50만원 한도, 사용처(가맹점) 조회 및 앱 설치·이용방법 최신 정리.",
       "keywords": "경주페이, 경주시 지역화폐, 경주시 사랑상품권, 경주페이 가맹점, 경주페이 앱 설치, 경주페이"
     },
-    "updatedAt": "2026-12-30",
-    "verifiedMonth": "2026-12"
+    "updatedAt": "2027-01-01",
+    "verifiedMonth": "2027-01"
   },
   {
     "id": "gyeongbuk-goryeonggun",
@@ -15288,8 +15288,8 @@
       "metaDescription": "경북 포항시 포항사랑상품권 10% 선할인 혜택, 월 40만원 한도, 사용처(가맹점) 조회 및 앱 설치·이용방법 최신 정리.",
       "keywords": "포항사랑상품권, 포항시 지역화폐, 포항시 사랑상품권, 포항사랑상품권 가맹점, 포항사랑상품권 앱 설치, iM샵"
     },
-    "updatedAt": "2026-12-30",
-    "verifiedMonth": "2026-12"
+    "updatedAt": "2027-01-01",
+    "verifiedMonth": "2027-01"
   },
   {
     "id": "gyeongnam-geojesi",
@@ -16508,8 +16508,8 @@
       "metaDescription": "경남 창원시 창원사랑상품권(누비전) 10% 선할인 혜택, 월 80만원 한도, 사용처(가맹점) 조회 및 앱 설치·이용방법 최신 정리.",
       "keywords": "창원사랑상품권(누비전), 창원시 지역화폐, 창원시 사랑상품권, 창원사랑상품권(누비전) 가맹점, 창원사랑상품권(누비전) 앱 설치, 비플페이"
     },
-    "updatedAt": "2026-12-30",
-    "verifiedMonth": "2026-12"
+    "updatedAt": "2027-01-01",
+    "verifiedMonth": "2027-01"
   },
   {
     "id": "gyeongnam-tongyeongsi",
@@ -16964,8 +16964,8 @@
     "officialUrl": "https://tamna.bizplay.co.kr/view/main",
     "appId": "tamna",
     "benefit": {
-      "discountRate": 10,
-      "specialDiscountRate": 10,
+      "discountRate": 13,
+      "specialDiscountRate": 15,
       "benefitType": "캐시백",
       "monthlyLimit": 1000000,
       "holdingLimit": 2000000,
@@ -16976,7 +16976,7 @@
       "allowNonResident": true,
       "isTravelHotspot": true,
       "populationDeclineBonus": false,
-      "note": "10% 캐시백(2026년 12월 연말 한시 월 200만 원 확대 운영 후 2027년 1월 평시 70~100만 원 체제로 순차 전환 예정 · 탐나는전 앱 공지 확인)."
+      "note": "2027년 1월 기준 연 매출 10억 원 이하 가맹점 13% 포인트 적립 적용(월 적립 대상 결제한도 100만 원, 월 최대 13만 원 적립 · 탐나는전 앱 공지 확인)."
     },
     "merchants": {
       "summary": "제주특별자치도 관내 등록 소상공인 가맹점 (음식점, 전통시장, 병원·약국, 학원, 동네마트 등)",
@@ -17034,7 +17034,7 @@
       "metaDescription": "제주 제주특별자치도 탐나는전 10% 캐시백 혜택, 월 100만원 한도, 사용처(가맹점) 조회 및 앱 설치·이용방법 최신 정리.",
       "keywords": "탐나는전, 제주특별자치도 지역화폐, 제주특별자치도 사랑상품권, 탐나는전 가맹점, 탐나는전 앱 설치, 탐나는전"
     },
-    "updatedAt": "2026-12-30",
-    "verifiedMonth": "2026-12"
+    "updatedAt": "2027-01-01",
+    "verifiedMonth": "2027-01"
   }
 ]
